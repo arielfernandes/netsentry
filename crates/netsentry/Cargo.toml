@@ -1,0 +1,20 @@
+[package]
+name = "netsentry"
+description = "Composition root: wires infrastructure adapters into use cases and starts the TUI."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "netsentry"
+path = "src/main.rs"
+
+[dependencies]
+netsentry-domain.workspace = true
+netsentry-application.workspace = true
+netsentry-infrastructure.workspace = true
+netsentry-tui.workspace = true
+anyhow.workspace = true
+
+[lints]
+workspace = true

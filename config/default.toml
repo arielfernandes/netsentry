@@ -1,0 +1,20 @@
+
+[general]
+tick_rate_ms = 1000
+history_size = 120
+
+[traffic]
+ignored_interfaces = ["lo"]
+
+[capture]
+interface = "auto"
+
+[storage]
+database_path = "~/.local/share/netsentry/netsentry.db"
+
+[geoip]
+city_db = "data/geoip/GeoLite2-City.mmdb"
+asn_db = "data/geoip/GeoLite2-ASN.mmdb"
+
+[ui]
+theme = "default"

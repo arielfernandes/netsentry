@@ -1,0 +1,11 @@
+[package]
+name = "netsentry-domain"
+description = "Core business model: entities, value objects and domain rules. No I/O, no external deps."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

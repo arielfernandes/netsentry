@@ -1,0 +1,12 @@
+[package]
+name = "netsentry-application"
+description = "Use cases and ports (traits). Orchestrates the domain; knows nothing about Linux, pcap or the terminal."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+netsentry-domain.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,14 @@
+[package]
+name = "netsentry-tui"
+description = "Terminal UI (btop-style) built with ratatui. Depends only on application DTOs."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+netsentry-domain.workspace = true
+netsentry-application.workspace = true
+ratatui.workspace = true
+
+[lints]
+workspace = true

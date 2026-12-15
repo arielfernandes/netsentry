@@ -1,0 +1,13 @@
+[package]
+name = "netsentry-infrastructure"
+description = "Adapters implementing application ports: Linux sysfs/procfs, pcap, SQLite, GeoIP, nftables."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+netsentry-domain.workspace = true
+netsentry-application.workspace = true
+
+[lints]
+workspace = true

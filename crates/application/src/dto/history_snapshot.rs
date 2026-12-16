@@ -10,6 +10,8 @@ pub struct EndpointView {
     pub remote_port: u16,
     pub country: Option<String>,
     pub hits: u64,
+    pub contacts: u64,
+    pub beacon_period_secs: Option<u64>,
     pub first_seen_unix: u64,
     pub last_seen_unix: u64,
 }

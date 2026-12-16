@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
@@ -54,6 +55,7 @@ pub struct Services {
     marks: DeviceMarks,
     device_store: JsonKnownDeviceStore,
     history: ConnectionHistory,
+    prev_endpoints: HashSet<String>,
     scan: ScanSnapshot,
     scan_rx: Option<Receiver<ScanSnapshot>>,
 }
@@ -65,7 +67,8 @@ impl DataProvider for Services {
 
     fn connections(&mut self) -> Result<ConnectionsSnapshot, AppError> {
         let mut snapshot = self.monitor_connections.tick()?;
-        let mut records = Vec::new();
+        let mut present = Vec::new();
+        let mut current_keys = HashSet::new();
         for connection in &mut snapshot.connections {
             connection.remote_hostname = self.reverse_dns.lookup(connection.remote.ip());
             connection.country = self.geoip.country(connection.remote.ip());
@@ -73,18 +76,37 @@ impl DataProvider for Services {
                 && !connection.remote.ip().is_loopback()
                 && !connection.remote.ip().is_unspecified()
             {
-                records.push(ConnectionRecord {
-                    process: connection
-                        .process
-                        .clone()
-                        .unwrap_or_else(|| "unknown".to_string()),
-                    remote_ip: connection.remote.ip().to_string(),
-                    remote_port: connection.remote.port(),
+                let process = connection
+                    .process
+                    .clone()
+                    .unwrap_or_else(|| "unknown".to_string());
+                let ip = connection.remote.ip().to_string();
+                let port = connection.remote.port();
+                current_keys.insert(format!("{process}|{ip}|{port}"));
+                present.push(ConnectionRecord {
+                    process,
+                    remote_ip: ip,
+                    remote_port: port,
                     country: connection.country.clone(),
                 });
             }
         }
-        self.history.record(&records);
+        let new_contacts: Vec<ConnectionRecord> = present
+            .iter()
+            .filter(|r| {
+                !self
+                    .prev_endpoints
+                    .contains(&format!("{}|{}|{}", r.process, r.remote_ip, r.remote_port))
+            })
+            .map(|r| ConnectionRecord {
+                process: r.process.clone(),
+                remote_ip: r.remote_ip.clone(),
+                remote_port: r.remote_port,
+                country: r.country.clone(),
+            })
+            .collect();
+        self.history.record(&present, &new_contacts);
+        self.prev_endpoints = current_keys;
         Ok(snapshot)
     }
 
@@ -258,6 +280,7 @@ pub fn build(config: &Config) -> Services {
         marks,
         device_store,
         history: ConnectionHistory::open(&config::state_path("history.db")),
+        prev_endpoints: HashSet::new(),
         scan: ScanSnapshot::default(),
         scan_rx: None,
     }

@@ -317,7 +317,9 @@ impl App {
         }
         self.health = provider.health();
         self.net_info = provider.net_info();
-        self.history = provider.history();
+        if self.view == View::History {
+            self.history = provider.history();
+        }
     }
 }
 

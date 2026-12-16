@@ -25,20 +25,29 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         })
         .collect();
 
-    let header =
-        Row::new(["PROCESS", "REMOTE", "PORT", "CC", "HITS", "FIRST", "LAST"]).style(t.title());
+    let header = Row::new([
+        "PROCESS", "REMOTE", "PORT", "CC", "HITS", "SESS", "PATTERN", "FIRST", "LAST",
+    ])
+    .style(t.title());
 
     let rows = endpoints.iter().map(|e| {
+        let (pattern, beacon) = match e.beacon_period_secs {
+            Some(period) => (format!("beacon ~{}", human_period(period)), true),
+            None => (String::new(), false),
+        };
+        let style = if beacon { t.error() } else { t.muted() };
         Row::new([
             Cell::from(e.process.clone()),
             Cell::from(e.remote_ip.clone()),
             Cell::from(e.remote_port.to_string()),
             Cell::from(e.country.clone().unwrap_or_default()),
             Cell::from(e.hits.to_string()),
+            Cell::from(e.contacts.to_string()),
+            Cell::from(pattern),
             Cell::from(ago(now, e.first_seen_unix)),
             Cell::from(ago(now, e.last_seen_unix)),
         ])
-        .style(t.muted())
+        .style(style)
     });
 
     let widths = [
@@ -46,9 +55,11 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Constraint::Fill(3),
         Constraint::Length(6),
         Constraint::Length(3),
+        Constraint::Length(6),
+        Constraint::Length(5),
+        Constraint::Length(13),
         Constraint::Length(7),
-        Constraint::Length(8),
-        Constraint::Length(8),
+        Constraint::Length(7),
     ];
 
     let label = format!("connection history ({})", endpoints.len());
@@ -57,6 +68,16 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .block(panel::rounded(t).title(panel::title(t, '6', &label)));
 
     frame.render_widget(table, area);
+}
+
+fn human_period(secs: u64) -> String {
+    if secs < 90 {
+        format!("{secs}s")
+    } else if secs < 5400 {
+        format!("{}m", (secs + 30) / 60)
+    } else {
+        format!("{}h", (secs + 1800) / 3600)
+    }
 }
 
 fn unix_now() -> u64 {

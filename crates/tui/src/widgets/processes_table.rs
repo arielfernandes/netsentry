@@ -42,7 +42,10 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         }
     }
 
-    let mut rows: Vec<ProcessRow> = groups.into_values().collect();
+    let mut rows: Vec<ProcessRow> = groups
+        .into_values()
+        .filter(|p| app.matches_filter(&p.label))
+        .collect();
     rows.sort_by(|a, b| {
         b.established
             .cmp(&a.established)

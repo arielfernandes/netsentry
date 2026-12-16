@@ -19,6 +19,17 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         return;
     }
 
+    if app.filtering {
+        let line = Line::from(vec![
+            Span::styled(" filter ", t.selected()),
+            Span::styled(format!(" {}", app.filter), t.title()),
+            Span::styled("_", t.accent()),
+            Span::styled("   enter apply · esc clear", t.muted()),
+        ]);
+        frame.render_widget(line, area);
+        return;
+    }
+
     let mut spans = vec![
         Span::styled(" 1-6 ", t.selected()),
         Span::styled(" views  ", t.muted()),
@@ -34,6 +45,15 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         spans.push(Span::styled(" trust  ", t.muted()));
         spans.push(Span::styled(" a ", t.selected()));
         spans.push(Span::styled(" alias  ", t.muted()));
+    }
+    if matches!(app.view, View::Connections | View::Processes) {
+        spans.push(Span::styled(" / ", t.selected()));
+        let label = if app.filter.is_empty() {
+            " filter  ".to_string()
+        } else {
+            format!(" filter:{}  ", app.filter)
+        };
+        spans.push(Span::styled(label, t.muted()));
     }
     if app.view == View::Security {
         spans.push(Span::styled(" x ", t.selected()));

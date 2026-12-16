@@ -10,7 +10,19 @@ use crate::widgets::panel;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
-    let connections = &app.connections.connections;
+    let connections: Vec<_> = app
+        .connections
+        .connections
+        .iter()
+        .filter(|c| {
+            app.matches_filter(&format!(
+                "{} {} {}",
+                c.local,
+                c.remote_label(),
+                c.process_label()
+            ))
+        })
+        .collect();
 
     let header = Row::new(["PROTO", "STATE", "LOCAL", "REMOTE", "PROCESS"]).style(t.title());
 

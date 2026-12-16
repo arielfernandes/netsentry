@@ -47,6 +47,8 @@ pub struct App {
     pub selected_device: usize,
     pub last_error: Option<String>,
     pub notice: Option<String>,
+    pub filter: String,
+    pub filtering: bool,
     pending_export: bool,
     pending_clear: bool,
     pending_scan: Option<IpAddr>,
@@ -73,6 +75,8 @@ impl App {
             selected_device: 0,
             last_error: None,
             notice: None,
+            filter: String::new(),
+            filtering: false,
             pending_export: false,
             pending_clear: false,
             pending_scan: None,
@@ -94,7 +98,14 @@ impl App {
             self.on_edit_key(code);
             return;
         }
+        if self.filtering {
+            self.on_filter_key(code);
+            return;
+        }
         match code {
+            KeyCode::Char('/') if matches!(self.view, View::Connections | View::Processes) => {
+                self.filtering = true;
+            }
             KeyCode::Char('a') if self.view == View::Lan => self.start_alias_edit(),
             KeyCode::Char(c) if View::from_key(c).is_some() => {
                 if let Some(view) = View::from_key(c) {
@@ -145,6 +156,28 @@ impl App {
             KeyCode::Char(c) => buffer.push(c),
             _ => {}
         }
+    }
+
+    fn on_filter_key(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc => {
+                self.filtering = false;
+                self.filter.clear();
+            }
+            KeyCode::Enter => self.filtering = false,
+            KeyCode::Backspace => {
+                self.filter.pop();
+            }
+            KeyCode::Char(c) => self.filter.push(c),
+            _ => {}
+        }
+    }
+
+    pub fn matches_filter(&self, haystack: &str) -> bool {
+        self.filter.is_empty()
+            || haystack
+                .to_lowercase()
+                .contains(&self.filter.to_lowercase())
     }
 
     fn start_alias_edit(&mut self) {

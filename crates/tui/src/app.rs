@@ -2,23 +2,29 @@ use std::io;
 use std::time::{Duration, Instant};
 
 use netsentry_application::AppError;
-use netsentry_application::dto::{ConnectionsSnapshot, DevicesSnapshot, TrafficSnapshot};
+use netsentry_application::dto::{
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, TrafficSnapshot,
+};
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 
 use crate::layout;
 use crate::theme::Theme;
+use crate::view::View;
 
 pub trait DataProvider {
     fn traffic(&mut self, now: Instant) -> Result<TrafficSnapshot, AppError>;
     fn connections(&mut self) -> Result<ConnectionsSnapshot, AppError>;
     fn devices(&mut self) -> Result<DevicesSnapshot, AppError>;
+    fn alerts(&mut self) -> Result<AlertsSnapshot, AppError>;
 }
 
 pub struct App {
     pub traffic: TrafficSnapshot,
     pub connections: ConnectionsSnapshot,
     pub devices: DevicesSnapshot,
+    pub alerts: AlertsSnapshot,
+    pub view: View,
     pub selected_interface: usize,
     pub last_error: Option<String>,
     theme_index: usize,
@@ -31,6 +37,8 @@ impl App {
             traffic: TrafficSnapshot::default(),
             connections: ConnectionsSnapshot::default(),
             devices: DevicesSnapshot::default(),
+            alerts: AlertsSnapshot::default(),
+            view: View::Overview,
             selected_interface: 0,
             last_error: None,
             theme_index: Theme::index_of(theme),
@@ -44,6 +52,9 @@ impl App {
 
     fn on_key(&mut self, code: KeyCode, modifiers: KeyModifiers) {
         match code {
+            KeyCode::Char(c) if View::from_key(c).is_some() => {
+                self.view = View::from_key(c).unwrap();
+            }
             KeyCode::Char('t') => self.theme_index = (self.theme_index + 1) % Theme::ALL.len(),
             KeyCode::Char('q') | KeyCode::Esc => self.should_quit = true,
             KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
@@ -72,6 +83,10 @@ impl App {
         }
         match provider.devices() {
             Ok(snapshot) => self.devices = snapshot,
+            Err(e) => self.last_error = Some(e.to_string()),
+        }
+        match provider.alerts() {
+            Ok(snapshot) => self.alerts = snapshot,
             Err(e) => self.last_error = Some(e.to_string()),
         }
     }

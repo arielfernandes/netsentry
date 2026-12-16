@@ -1,30 +1,59 @@
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout};
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::widgets::Block;
 
 use crate::app::App;
+use crate::view::View;
 use crate::widgets;
 
 pub fn render(frame: &mut Frame, app: &App) {
     let theme = app.theme();
     frame.render_widget(Block::new().style(theme.base()), frame.area());
 
-    let [header, chart, middle, connections, footer] = Layout::vertical([
+    let [header, tabs, body, footer] = Layout::vertical([
         Constraint::Length(1),
-        Constraint::Percentage(40),
-        Constraint::Percentage(30),
+        Constraint::Length(1),
         Constraint::Fill(1),
         Constraint::Length(1),
     ])
     .areas(frame.area());
 
-    let [interfaces, devices] =
-        Layout::horizontal([Constraint::Percentage(50), Constraint::Percentage(50)]).areas(middle);
-
     widgets::header::render(frame, header, app);
+    widgets::tabbar::render(frame, tabs, app);
+
+    match app.view {
+        View::Overview => overview(frame, body, app),
+        View::Connections => widgets::connections_table::render(frame, body, app),
+        View::Lan => widgets::devices_table::render(frame, body, app),
+        View::Security => security(frame, body, app),
+        View::Capture => widgets::notice::render(
+            frame,
+            body,
+            theme,
+            '5',
+            "capture",
+            "Phase 7: packet capture, DNS/SNI and TLS interception (own devices)",
+        ),
+    }
+
+    widgets::footer::render(frame, footer, app);
+}
+
+fn overview(frame: &mut Frame, area: Rect, app: &App) {
+    let [chart, bottom] =
+        Layout::vertical([Constraint::Percentage(55), Constraint::Fill(1)]).areas(area);
+    let [interfaces, alerts] =
+        Layout::horizontal([Constraint::Percentage(55), Constraint::Fill(1)]).areas(bottom);
+
     widgets::traffic_chart::render(frame, chart, app);
     widgets::interfaces_table::render(frame, interfaces, app);
-    widgets::devices_table::render(frame, devices, app);
-    widgets::connections_table::render(frame, connections, app);
-    widgets::footer::render(frame, footer, app);
+    widgets::alerts_panel::render(frame, alerts, app);
+}
+
+fn security(frame: &mut Frame, area: Rect, app: &App) {
+    let [alerts, listening] =
+        Layout::vertical([Constraint::Percentage(55), Constraint::Fill(1)]).areas(area);
+
+    widgets::alerts_panel::render(frame, alerts, app);
+    widgets::listening_table::render(frame, listening, app);
 }

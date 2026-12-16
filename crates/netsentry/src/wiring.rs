@@ -1,10 +1,15 @@
 use std::time::Instant;
 
 use netsentry_application::AppError;
-use netsentry_application::dto::{ConnectionsSnapshot, DevicesSnapshot, TrafficSnapshot};
-use netsentry_application::use_cases::{MonitorConnections, MonitorDevices, MonitorTraffic};
+use netsentry_application::dto::{
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, TrafficSnapshot,
+};
+use netsentry_application::use_cases::{
+    MonitorConnections, MonitorDevices, MonitorSecurity, MonitorTraffic,
+};
 use netsentry_infrastructure::linux::{
-    ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsProcessResolver, SysfsTrafficSource,
+    ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsGatewaySource, ProcfsProcessResolver,
+    SysfsTrafficSource,
 };
 use netsentry_tui::DataProvider;
 
@@ -14,6 +19,7 @@ pub struct Services {
     monitor_traffic: MonitorTraffic<SysfsTrafficSource>,
     monitor_connections: MonitorConnections<ProcfsConnectionSource, ProcfsProcessResolver>,
     monitor_devices: MonitorDevices<ProcfsDeviceScanner>,
+    monitor_security: MonitorSecurity<ProcfsDeviceScanner, ProcfsGatewaySource>,
 }
 
 impl DataProvider for Services {
@@ -28,6 +34,10 @@ impl DataProvider for Services {
     fn devices(&mut self) -> Result<DevicesSnapshot, AppError> {
         self.monitor_devices.tick()
     }
+
+    fn alerts(&mut self) -> Result<AlertsSnapshot, AppError> {
+        self.monitor_security.tick()
+    }
 }
 
 pub fn build(config: &Config) -> Services {
@@ -40,9 +50,13 @@ pub fn build(config: &Config) -> Services {
 
     let monitor_devices = MonitorDevices::new(ProcfsDeviceScanner::new());
 
+    let monitor_security =
+        MonitorSecurity::new(ProcfsDeviceScanner::new(), ProcfsGatewaySource::new());
+
     Services {
         monitor_traffic,
         monitor_connections,
         monitor_devices,
+        monitor_security,
     }
 }

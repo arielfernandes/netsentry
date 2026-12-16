@@ -7,17 +7,20 @@ use crate::app::App;
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
     let mut spans = vec![
+        Span::styled(" 1-5 ", t.selected()),
+        Span::styled(" views  ", t.muted()),
         Span::styled(" ↑/↓ ", t.selected()),
-        Span::styled(" select interface  ", t.muted()),
+        Span::styled(" select  ", t.muted()),
         Span::styled(" t ", t.selected()),
         Span::styled(" theme  ", t.muted()),
         Span::styled(" q ", t.selected()),
         Span::styled(" quit ", t.muted()),
     ];
-    let new_devices = app.devices.devices.iter().filter(|d| d.is_new).count();
-    if new_devices > 0 {
+
+    let alerts = app.alerts.alerts.len();
+    if alerts > 0 {
         spans.push(Span::styled(
-            format!("  ⚠ {new_devices} new device(s) on network"),
+            format!("  ⚠ {alerts} alert(s) · press 4"),
             t.error(),
         ));
     }

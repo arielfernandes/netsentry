@@ -1,4 +1,5 @@
 use std::net::IpAddr;
+use std::time::SystemTime;
 
 use netsentry_domain::device::TrustLevel;
 use netsentry_domain::shared::MacAddress;
@@ -16,4 +17,6 @@ pub struct DeviceView {
     pub vendor: Option<String>,
     pub trust: TrustLevel,
     pub is_new: bool,
+    pub online: bool,
+    pub first_seen: SystemTime,
 }

@@ -1,4 +1,6 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::net::IpAddr;
+use std::time::{Duration, SystemTime};
 
 use netsentry_domain::shared::MacAddress;
 
@@ -7,9 +9,20 @@ use crate::dto::{DeviceView, DevicesSnapshot};
 use crate::marks::DeviceMarks;
 use crate::ports::DeviceScanner;
 
+const RETENTION: Duration = Duration::from_secs(600);
+
+struct Seen {
+    ip: IpAddr,
+    vendor: Option<String>,
+    display: String,
+    first_seen: SystemTime,
+    last_seen: SystemTime,
+}
+
 pub struct MonitorDevices<S: DeviceScanner> {
     scanner: S,
     marks: DeviceMarks,
+    history: HashMap<MacAddress, Seen>,
     known: HashSet<MacAddress>,
     baseline_done: bool,
 }
@@ -19,6 +32,7 @@ impl<S: DeviceScanner> MonitorDevices<S> {
         Self {
             scanner,
             marks,
+            history: HashMap::new(),
             known: HashSet::new(),
             baseline_done: false,
         }
@@ -27,29 +41,56 @@ impl<S: DeviceScanner> MonitorDevices<S> {
     pub fn tick(&mut self) -> Result<DevicesSnapshot, AppError> {
         let devices = self.scanner.scan()?;
         let marks = self.marks.lock().ok().map(|guard| guard.clone());
+        let now = SystemTime::now();
 
-        let mut views: Vec<DeviceView> = devices
-            .into_iter()
-            .map(|d| {
-                let is_new = self.baseline_done && !self.known.contains(&d.mac);
-                let mark = marks.as_ref().and_then(|m| m.get(&d.mac));
+        let present: HashSet<MacAddress> = devices.iter().map(|d| d.mac).collect();
+        for d in &devices {
+            let entry = self.history.entry(d.mac).or_insert(Seen {
+                ip: d.ip,
+                vendor: d.vendor.clone(),
+                display: d.display_name().to_string(),
+                first_seen: now,
+                last_seen: now,
+            });
+            entry.ip = d.ip;
+            entry.vendor = d.vendor.clone();
+            entry.display = d.display_name().to_string();
+            entry.last_seen = now;
+        }
+
+        self.history.retain(|mac, seen| {
+            present.contains(mac)
+                || now
+                    .duration_since(seen.last_seen)
+                    .map(|age| age < RETENTION)
+                    .unwrap_or(true)
+        });
+
+        let mut views: Vec<DeviceView> = self
+            .history
+            .iter()
+            .map(|(mac, seen)| {
+                let is_new = self.baseline_done && !self.known.contains(mac);
+                let mark = marks.as_ref().and_then(|m| m.get(mac));
                 let name = mark
                     .and_then(|m| m.alias.clone())
-                    .unwrap_or_else(|| d.display_name().to_string());
-                let trust = mark.map(|m| m.trust).unwrap_or(d.trust);
+                    .unwrap_or_else(|| seen.display.clone());
+                let trust = mark.map(|m| m.trust).unwrap_or_default();
                 DeviceView {
                     name,
-                    mac: d.mac,
-                    ip: d.ip,
-                    vendor: d.vendor,
+                    mac: *mac,
+                    ip: seen.ip,
+                    vendor: seen.vendor.clone(),
                     trust,
                     is_new,
+                    online: present.contains(mac),
+                    first_seen: seen.first_seen,
                 }
             })
             .collect();
 
-        for view in &views {
-            self.known.insert(view.mac);
+        for mac in &present {
+            self.known.insert(*mac);
         }
         self.baseline_done = true;
 

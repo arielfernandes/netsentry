@@ -240,11 +240,12 @@ impl App {
         ));
         for d in &self.devices.devices {
             out.push_str(&format!(
-                "- {} {} {} [{}]\n",
+                "- {} {} {} [{}] {}\n",
                 d.ip,
                 d.mac,
                 d.name,
-                trust_word(d.trust)
+                trust_word(d.trust),
+                if d.online { "online" } else { "offline" }
             ));
         }
 

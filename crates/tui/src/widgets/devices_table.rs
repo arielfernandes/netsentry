@@ -13,10 +13,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
     let devices = &app.devices.devices;
 
-    let header = Row::new(["IP", "MAC", "NAME", "TRUST"]).style(t.title());
+    let header = Row::new(["", "IP", "MAC", "NAME", "TRUST"]).style(t.title());
 
     let rows = devices.iter().map(|d| {
+        let dot = if d.online { "●" } else { "○" };
+        let dot_style = if d.online { t.download() } else { t.muted() };
         Row::new([
+            Cell::from(dot).style(dot_style),
             Cell::from(d.ip.to_string()),
             Cell::from(d.mac.to_string()),
             Cell::from(name_cell(d)),
@@ -26,6 +29,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     });
 
     let widths = [
+        Constraint::Length(1),
         Constraint::Length(15),
         Constraint::Length(17),
         Constraint::Fill(1),
@@ -49,6 +53,9 @@ fn name_cell(d: &DeviceView) -> Line<'static> {
     let mut spans = vec![Span::raw(d.name.clone())];
     if d.is_new {
         spans.push(Span::raw("  NEW"));
+    }
+    if !d.online {
+        spans.push(Span::raw("  offline"));
     }
     Line::from(spans)
 }

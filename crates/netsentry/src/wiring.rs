@@ -16,6 +16,7 @@ use netsentry_application::use_cases::{
 };
 use netsentry_domain::device::TrustLevel;
 use netsentry_domain::shared::MacAddress;
+use netsentry_infrastructure::discovery::SsdpDiscovery;
 use netsentry_infrastructure::dns::ReverseDnsCache;
 use netsentry_infrastructure::health::HealthMonitor;
 use netsentry_infrastructure::linux::oui;
@@ -38,6 +39,7 @@ pub struct Services {
     detect_exposure: DetectExposure<ProcfsConnectionSource, FileThreatList>,
     reverse_dns: ReverseDnsCache,
     health: HealthMonitor,
+    ssdp: SsdpDiscovery,
     marks: DeviceMarks,
     device_store: JsonKnownDeviceStore,
     scan: ScanSnapshot,
@@ -58,7 +60,25 @@ impl DataProvider for Services {
     }
 
     fn devices(&mut self) -> Result<DevicesSnapshot, AppError> {
-        self.monitor_devices.tick()
+        let mut snapshot = self.monitor_devices.tick()?;
+        let names = self.ssdp.names();
+        if !names.is_empty() {
+            let marks = self
+                .marks
+                .lock()
+                .map(|guard| guard.clone())
+                .unwrap_or_default();
+            for view in &mut snapshot.devices {
+                let has_alias = marks
+                    .get(&view.mac)
+                    .and_then(|mark| mark.alias.as_ref())
+                    .is_some();
+                if !has_alias && let Some(name) = names.get(&view.ip) {
+                    view.name = name.clone();
+                }
+            }
+        }
+        Ok(snapshot)
     }
 
     fn alerts(&mut self) -> Result<AlertsSnapshot, AppError> {
@@ -166,6 +186,7 @@ pub fn build(config: &Config) -> Services {
         detect_exposure,
         reverse_dns: ReverseDnsCache::new(),
         health,
+        ssdp: SsdpDiscovery::new(),
         marks,
         device_store,
         scan: ScanSnapshot::default(),

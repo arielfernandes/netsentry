@@ -99,6 +99,10 @@ config/default.toml
 | Exposed-listener flag (0.0.0.0 vs loopback) in the audit | done | `listening_table` SCOPE column |
 | Clear/ack alerts (`x` in Security) | done | `*::clear`, `Services::clear_alerts` |
 | Export markdown network report (`e`) | done | `App::build_report`, `Services::export_report` |
+| Network panel: gateway + DNS resolver audit (public vs local) | done | `read_resolvers`, `NetInfo`, `netinfo_panel` |
+| UDP services included in the listening audit | done | `listening_table::is_service` |
+| Filter connections and processes (`/`) | done | `App::matches_filter` |
+| Per-device online/offline + first-seen tracking | done | `MonitorDevices` history, `DeviceView::online` |
 | GeoIP country + ASN per connection | todo | rootless; needs a MaxMind `.mmdb` (install `geoip-database` or configure a path) |
 | SNI/DNS sniffing, pcap byte accounting | todo | Phase 2/7 (needs CAP_NET_RAW) |
 | mDNS/Bonjour names (complement SSDP) | todo | Phase 3 (rootless, binary DNS parse) |

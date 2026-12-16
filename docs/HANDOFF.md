@@ -211,8 +211,8 @@ Needs setcap / sudo (Phase 5/7):
 - TLS interception for the operator's OWN devices only — Phase 7.
 
 Router / tenant-traffic visibility (deferred — see memory `router-monitoring`):
-the gateway is a **locked ISP-managed router** (no SSH; ISP-managed via TR-069), so
+the gateway is a **locked ISP-managed router** (no SSH; managed via TR-069), so
 the conntrack/dnsmasq-over-SSH collector is not possible on it. Three paths when
-revisited: (A) scrape the ISP router web admin's connected-devices list (needs admin
+revisited: (A) scrape the ISP router's web admin connected-devices list (needs admin
 password); (B) inline device — ISP router in bridge mode + own box (Pi/mini-PC/OpenWRT)
 reading conntrack + dnsmasq (full visibility, costs hardware); (C) stay host-based.

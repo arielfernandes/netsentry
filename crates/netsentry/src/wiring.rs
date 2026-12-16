@@ -6,8 +6,8 @@ use std::time::Instant;
 
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, ScanSnapshot, ScanStatus,
-    TrafficSnapshot,
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, NetInfo, ScanSnapshot,
+    ScanStatus, TrafficSnapshot,
 };
 use netsentry_application::marks::DeviceMarks;
 use netsentry_application::ports::GatewaySource;
@@ -19,11 +19,11 @@ use netsentry_domain::shared::MacAddress;
 use netsentry_infrastructure::discovery::SsdpDiscovery;
 use netsentry_infrastructure::dns::ReverseDnsCache;
 use netsentry_infrastructure::health::HealthMonitor;
-use netsentry_infrastructure::linux::oui;
 use netsentry_infrastructure::linux::{
     ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsGatewaySource, ProcfsProcessResolver,
     SysfsTrafficSource,
 };
+use netsentry_infrastructure::linux::{oui, read_resolvers};
 use netsentry_infrastructure::persistence::JsonKnownDeviceStore;
 use netsentry_infrastructure::scanner::{
     ServiceWatch, SubnetSweeper, TcpConnectScanner, service_banner,
@@ -97,6 +97,13 @@ impl DataProvider for Services {
 
     fn health(&mut self) -> HealthSnapshot {
         self.health.snapshot()
+    }
+
+    fn net_info(&mut self) -> NetInfo {
+        NetInfo {
+            gateway: ProcfsGatewaySource::new().default_gateway().ok().flatten(),
+            resolvers: read_resolvers(),
+        }
     }
 
     fn request_scan(&mut self, target: IpAddr) {

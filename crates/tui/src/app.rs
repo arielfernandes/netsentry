@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use chrono::Local;
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, ScanSnapshot,
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, NetInfo, ScanSnapshot,
     TrafficSnapshot,
 };
 use netsentry_domain::connection::ConnectionState;
@@ -24,6 +24,7 @@ pub trait DataProvider {
     fn devices(&mut self) -> Result<DevicesSnapshot, AppError>;
     fn alerts(&mut self) -> Result<AlertsSnapshot, AppError>;
     fn health(&mut self) -> HealthSnapshot;
+    fn net_info(&mut self) -> NetInfo;
     fn request_scan(&mut self, target: IpAddr);
     fn scan(&mut self) -> ScanSnapshot;
     fn request_discovery(&mut self);
@@ -39,6 +40,7 @@ pub struct App {
     pub devices: DevicesSnapshot,
     pub alerts: AlertsSnapshot,
     pub health: HealthSnapshot,
+    pub net_info: NetInfo,
     pub scan: ScanSnapshot,
     pub view: View,
     pub selected_interface: usize,
@@ -64,6 +66,7 @@ impl App {
             devices: DevicesSnapshot::default(),
             alerts: AlertsSnapshot::default(),
             health: HealthSnapshot::default(),
+            net_info: NetInfo::default(),
             scan: ScanSnapshot::default(),
             view: View::Overview,
             selected_interface: 0,
@@ -271,6 +274,7 @@ impl App {
             Err(e) => self.last_error = Some(e.to_string()),
         }
         self.health = provider.health();
+        self.net_info = provider.net_info();
     }
 }
 

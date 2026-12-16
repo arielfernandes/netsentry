@@ -6,6 +6,7 @@ pub mod header;
 pub mod health_panel;
 pub mod interfaces_table;
 pub mod listening_table;
+pub mod netinfo_panel;
 pub mod notice;
 pub mod panel;
 pub mod processes_table;

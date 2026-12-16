@@ -65,9 +65,12 @@ fn lan(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 fn security(frame: &mut Frame, area: Rect, app: &App) {
-    let [alerts, listening] =
-        Layout::vertical([Constraint::Percentage(55), Constraint::Fill(1)]).areas(area);
+    let [alerts, bottom] =
+        Layout::vertical([Constraint::Percentage(50), Constraint::Fill(1)]).areas(area);
+    let [listening, netinfo] =
+        Layout::horizontal([Constraint::Percentage(62), Constraint::Fill(1)]).areas(bottom);
 
     widgets::alerts_panel::render(frame, alerts, app);
     widgets::listening_table::render(frame, listening, app);
+    widgets::netinfo_panel::render(frame, netinfo, app);
 }

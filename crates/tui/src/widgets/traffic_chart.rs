@@ -1,19 +1,18 @@
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::Style;
 use ratatui::symbols::Marker;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Axis, Block, Chart, Dataset, GraphType, Paragraph};
 
 use crate::app::App;
-use crate::theme;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
-    let block = Block::bordered().border_style(theme::border());
+    let t = app.theme();
+    let block = Block::bordered().border_style(t.border());
 
     let Some(iface) = app.traffic.interfaces.get(app.selected_interface) else {
         let p = Paragraph::new("collecting samples...")
-            .style(theme::muted())
+            .style(t.muted())
             .block(block.title(" Traffic "));
         frame.render_widget(p, area);
         return;
@@ -44,18 +43,12 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         * 1.1;
 
     let title = Line::from(vec![
-        Span::styled(format!(" Traffic · {} ", iface.name), theme::title()),
-        Span::styled(
-            format!("▼ {} ", iface.current.rx),
-            Style::new().fg(theme::DOWNLOAD),
-        ),
-        Span::styled(
-            format!("▲ {} ", iface.current.tx),
-            Style::new().fg(theme::UPLOAD),
-        ),
+        Span::styled(format!(" Traffic · {} ", iface.name), t.title()),
+        Span::styled(format!("▼ {} ", iface.current.rx), t.download()),
+        Span::styled(format!("▲ {} ", iface.current.tx), t.upload()),
         Span::styled(
             format!("· peak ▼ {} ▲ {} ", iface.peak_rx, iface.peak_tx),
-            theme::muted(),
+            t.muted(),
         ),
     ]);
 
@@ -64,13 +57,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
             .name("download")
             .marker(Marker::Braille)
             .graph_type(GraphType::Line)
-            .style(Style::new().fg(theme::DOWNLOAD))
+            .style(t.download())
             .data(&rx),
         Dataset::default()
             .name("upload")
             .marker(Marker::Braille)
             .graph_type(GraphType::Line)
-            .style(Style::new().fg(theme::UPLOAD))
+            .style(t.upload())
             .data(&tx),
     ];
 
@@ -79,7 +72,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .x_axis(Axis::default().bounds([0.0, len.max(2) as f64 - 1.0]))
         .y_axis(
             Axis::default()
-                .style(theme::muted())
+                .style(t.muted())
                 .bounds([0.0, peak])
                 .labels([Line::from("0"), Line::from(format!("{peak:.1} Mbps"))]),
         );

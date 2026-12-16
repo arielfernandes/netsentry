@@ -1,5 +1,6 @@
 use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Instant;
 
@@ -8,20 +9,24 @@ use netsentry_application::dto::{
     AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, ScanSnapshot, ScanStatus,
     TrafficSnapshot,
 };
+use netsentry_application::marks::DeviceMarks;
 use netsentry_application::ports::GatewaySource;
 use netsentry_application::use_cases::{
     MonitorConnections, MonitorDevices, MonitorSecurity, MonitorTraffic, ScanTarget,
 };
+use netsentry_domain::device::TrustLevel;
+use netsentry_domain::shared::MacAddress;
 use netsentry_infrastructure::dns::ReverseDnsCache;
 use netsentry_infrastructure::health::HealthMonitor;
 use netsentry_infrastructure::linux::{
     ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsGatewaySource, ProcfsProcessResolver,
     SysfsTrafficSource,
 };
+use netsentry_infrastructure::persistence::JsonKnownDeviceStore;
 use netsentry_infrastructure::scanner::{SubnetSweeper, TcpConnectScanner};
 use netsentry_tui::DataProvider;
 
-use crate::config::Config;
+use crate::config::{self, Config};
 
 pub struct Services {
     monitor_traffic: MonitorTraffic<SysfsTrafficSource>,
@@ -30,6 +35,8 @@ pub struct Services {
     monitor_security: MonitorSecurity<ProcfsDeviceScanner, ProcfsGatewaySource>,
     reverse_dns: ReverseDnsCache,
     health: HealthMonitor,
+    marks: DeviceMarks,
+    device_store: JsonKnownDeviceStore,
     scan: ScanSnapshot,
     scan_rx: Option<Receiver<ScanSnapshot>>,
 }
@@ -95,6 +102,17 @@ impl DataProvider for Services {
             let _ = SubnetSweeper::new().sweep();
         });
     }
+
+    fn set_device_trust(&mut self, mac: MacAddress, trust: TrustLevel) {
+        let snapshot = match self.marks.lock() {
+            Ok(mut guard) => {
+                guard.entry(mac).or_default().trust = trust;
+                guard.clone()
+            }
+            Err(_) => return,
+        };
+        let _ = self.device_store.save(&snapshot);
+    }
 }
 
 pub fn build(config: &Config) -> Services {
@@ -105,7 +123,10 @@ pub fn build(config: &Config) -> Services {
     let monitor_connections =
         MonitorConnections::new(ProcfsConnectionSource::new(), ProcfsProcessResolver::new());
 
-    let monitor_devices = MonitorDevices::new(ProcfsDeviceScanner::new());
+    let device_store = JsonKnownDeviceStore::new(config::state_path("devices.json"));
+    let marks: DeviceMarks = Arc::new(Mutex::new(device_store.load()));
+
+    let monitor_devices = MonitorDevices::new(ProcfsDeviceScanner::new(), Arc::clone(&marks));
 
     let monitor_security =
         MonitorSecurity::new(ProcfsDeviceScanner::new(), ProcfsGatewaySource::new());
@@ -119,6 +140,8 @@ pub fn build(config: &Config) -> Services {
         monitor_security,
         reverse_dns: ReverseDnsCache::new(),
         health,
+        marks,
+        device_store,
         scan: ScanSnapshot::default(),
         scan_rx: None,
     }

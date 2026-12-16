@@ -32,11 +32,14 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Constraint::Length(8),
     ];
 
-    let label = format!("lan devices ({})  ·  s scan · d discover", devices.len());
+    let label = format!(
+        "lan devices ({})  ·  s scan · d discover · f/b/u trust",
+        devices.len()
+    );
     let table = Table::new(rows, widths)
         .header(header)
         .row_highlight_style(t.selected())
-        .block(panel::rounded(t).title(panel::title(t, '3', &label)));
+        .block(panel::rounded(t).title(panel::title(t, '4', &label)));
 
     let mut state = TableState::default().with_selected(Some(app.selected_device));
     frame.render_stateful_widget(table, area, &mut state);
@@ -62,6 +65,6 @@ fn trust_style(trust: TrustLevel, t: &crate::theme::Theme) -> ratatui::style::St
     match trust {
         TrustLevel::Trusted => t.download(),
         TrustLevel::Blocked => t.error(),
-        TrustLevel::Unknown => t.upload(),
+        TrustLevel::Unknown => t.muted(),
     }
 }

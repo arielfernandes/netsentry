@@ -7,6 +7,8 @@ use netsentry_application::dto::{
     AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, ScanSnapshot,
     TrafficSnapshot,
 };
+use netsentry_domain::device::TrustLevel;
+use netsentry_domain::shared::MacAddress;
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 
@@ -23,6 +25,7 @@ pub trait DataProvider {
     fn request_scan(&mut self, target: IpAddr);
     fn scan(&mut self) -> ScanSnapshot;
     fn request_discovery(&mut self);
+    fn set_device_trust(&mut self, mac: MacAddress, trust: TrustLevel);
 }
 
 pub struct App {
@@ -38,6 +41,7 @@ pub struct App {
     pub last_error: Option<String>,
     pending_scan: Option<IpAddr>,
     pending_discovery: bool,
+    pending_trust: Option<(MacAddress, TrustLevel)>,
     theme_index: usize,
     should_quit: bool,
 }
@@ -57,6 +61,7 @@ impl App {
             last_error: None,
             pending_scan: None,
             pending_discovery: false,
+            pending_trust: None,
             theme_index: Theme::index_of(theme),
             should_quit: false,
         }
@@ -84,6 +89,9 @@ impl App {
                 }
             }
             KeyCode::Char('d') if self.view == View::Lan => self.pending_discovery = true,
+            KeyCode::Char('f') if self.view == View::Lan => self.mark_selected(TrustLevel::Trusted),
+            KeyCode::Char('b') if self.view == View::Lan => self.mark_selected(TrustLevel::Blocked),
+            KeyCode::Char('u') if self.view == View::Lan => self.mark_selected(TrustLevel::Unknown),
             KeyCode::Down | KeyCode::Char('j') => self.move_selection(1),
             KeyCode::Up | KeyCode::Char('k') => self.move_selection(-1),
             _ => {}
@@ -106,6 +114,16 @@ impl App {
 
     fn take_pending_discovery(&mut self) -> bool {
         std::mem::take(&mut self.pending_discovery)
+    }
+
+    fn mark_selected(&mut self, trust: TrustLevel) {
+        if let Some(device) = self.devices.devices.get(self.selected_device) {
+            self.pending_trust = Some((device.mac, trust));
+        }
+    }
+
+    fn take_pending_trust(&mut self) -> Option<(MacAddress, TrustLevel)> {
+        self.pending_trust.take()
     }
 
     fn refresh(&mut self, provider: &mut impl DataProvider) {
@@ -167,6 +185,9 @@ fn event_loop(
         }
         if app.take_pending_discovery() {
             provider.request_discovery();
+        }
+        if let Some((mac, trust)) = app.take_pending_trust() {
+            provider.set_device_trust(mac, trust);
         }
         app.scan = provider.scan();
         if last_tick.elapsed() >= tick_rate {

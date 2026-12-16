@@ -18,6 +18,8 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         spans.push(Span::styled(" scan  ", t.muted()));
         spans.push(Span::styled(" d ", t.selected()));
         spans.push(Span::styled(" discover  ", t.muted()));
+        spans.push(Span::styled(" f/b/u ", t.selected()));
+        spans.push(Span::styled(" trust  ", t.muted()));
     }
     spans.push(Span::styled(" t ", t.selected()));
     spans.push(Span::styled(" theme  ", t.muted()));

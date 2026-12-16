@@ -74,6 +74,13 @@ impl Config {
     }
 }
 
+pub fn state_path(file: &str) -> PathBuf {
+    if let Ok(home) = std::env::var("HOME") {
+        return PathBuf::from(home).join(".config/netsentry").join(file);
+    }
+    PathBuf::from(file)
+}
+
 fn candidate_paths() -> Vec<PathBuf> {
     let mut paths = Vec::new();
     if let Ok(home) = std::env::var("HOME") {

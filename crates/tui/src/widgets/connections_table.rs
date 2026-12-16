@@ -1,11 +1,12 @@
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
-use ratatui::widgets::{Block, Cell, Row, Table};
+use ratatui::widgets::{Cell, Row, Table};
 
 use netsentry_application::dto::ConnectionView;
 use netsentry_domain::connection::ConnectionState;
 
 use crate::app::App;
+use crate::widgets::panel;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
@@ -32,13 +33,10 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Constraint::Fill(1),
     ];
 
-    let title = format!(" Connections ({}) ", connections.len());
-    let table = Table::new(rows, widths).header(header).block(
-        Block::bordered()
-            .title(title)
-            .title_style(t.title())
-            .border_style(t.border()),
-    );
+    let label = format!("connections ({})", connections.len());
+    let table = Table::new(rows, widths)
+        .header(header)
+        .block(panel::rounded(t).title(panel::title(t, '4', &label)));
 
     frame.render_widget(table, area);
 }

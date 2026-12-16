@@ -40,6 +40,14 @@ impl Theme {
         Style::new().fg(self.muted)
     }
 
+    pub fn accent(&self) -> Style {
+        Style::new().fg(self.accent)
+    }
+
+    pub fn hotkey(&self) -> Style {
+        Style::new().fg(self.accent).add_modifier(Modifier::BOLD)
+    }
+
     pub fn selected(&self) -> Style {
         Style::new()
             .fg(self.background)

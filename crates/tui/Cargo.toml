@@ -9,6 +9,7 @@ license.workspace = true
 netsentry-domain.workspace = true
 netsentry-application.workspace = true
 ratatui.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [lints]
 workspace = true

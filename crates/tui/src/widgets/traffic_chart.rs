@@ -2,18 +2,19 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::symbols::Marker;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Axis, Block, Chart, Dataset, GraphType, Paragraph};
+use ratatui::widgets::{Axis, Chart, Dataset, GraphType, Paragraph};
 
 use crate::app::App;
+use crate::widgets::panel;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
-    let block = Block::bordered().border_style(t.border());
+    let block = panel::rounded(t);
 
     let Some(iface) = app.traffic.interfaces.get(app.selected_interface) else {
         let p = Paragraph::new("collecting samples...")
             .style(t.muted())
-            .block(block.title(" Traffic "));
+            .block(block.title(panel::title(t, '1', "traffic")));
         frame.render_widget(p, area);
         return;
     };
@@ -43,7 +44,8 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         * 1.1;
 
     let title = Line::from(vec![
-        Span::styled(format!(" Traffic · {} ", iface.name), t.title()),
+        panel::hotkey(t, '1'),
+        panel::label(t, &format!("traffic · {}", iface.name)),
         Span::styled(format!("▼ {} ", iface.current.rx), t.download()),
         Span::styled(format!("▲ {} ", iface.current.tx), t.upload()),
         Span::styled(

@@ -1,9 +1,10 @@
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
-use ratatui::widgets::{Block, Cell, Row, Table, TableState};
+use ratatui::widgets::{Cell, Row, Table, TableState};
 
 use crate::app::App;
 use crate::format::compact_rate;
+use crate::widgets::panel;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
@@ -30,12 +31,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let table = Table::new(rows, widths)
         .header(header)
         .row_highlight_style(t.selected())
-        .block(
-            Block::bordered()
-                .title(" Interfaces ")
-                .title_style(t.title())
-                .border_style(t.border()),
-        );
+        .block(panel::rounded(t).title(panel::title(t, '2', "interfaces")));
 
     let mut state = TableState::default().with_selected(Some(app.selected_interface));
     frame.render_stateful_widget(table, area, &mut state);

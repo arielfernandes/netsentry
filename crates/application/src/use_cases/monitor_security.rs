@@ -42,6 +42,11 @@ impl<D: DeviceScanner, G: GatewaySource> MonitorSecurity<D, G> {
         self.absorb_ticks = ABSORB_WINDOW;
     }
 
+    pub fn clear(&mut self) {
+        self.alerts.clear();
+        self.seen.clear();
+    }
+
     pub fn tick(&mut self) -> Result<AlertsSnapshot, AppError> {
         let devices = self.scanner.scan()?;
         let by_ip: HashMap<IpAddr, MacAddress> = devices.iter().map(|d| (d.ip, d.mac)).collect();

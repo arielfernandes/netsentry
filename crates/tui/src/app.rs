@@ -30,6 +30,7 @@ pub trait DataProvider {
     fn set_device_trust(&mut self, mac: MacAddress, trust: TrustLevel);
     fn set_device_alias(&mut self, mac: MacAddress, alias: Option<String>);
     fn export_report(&mut self, filename: &str, content: &str) -> Result<String, AppError>;
+    fn clear_alerts(&mut self);
 }
 
 pub struct App {
@@ -45,6 +46,7 @@ pub struct App {
     pub last_error: Option<String>,
     pub notice: Option<String>,
     pending_export: bool,
+    pending_clear: bool,
     pending_scan: Option<IpAddr>,
     pending_discovery: bool,
     pending_trust: Option<(MacAddress, TrustLevel)>,
@@ -69,6 +71,7 @@ impl App {
             last_error: None,
             notice: None,
             pending_export: false,
+            pending_clear: false,
             pending_scan: None,
             pending_discovery: false,
             pending_trust: None,
@@ -96,6 +99,7 @@ impl App {
                 }
             }
             KeyCode::Char('e') => self.pending_export = true,
+            KeyCode::Char('x') if self.view == View::Security => self.pending_clear = true,
             KeyCode::Char('t') => self.theme_index = (self.theme_index + 1) % Theme::ALL.len(),
             KeyCode::Char('q') | KeyCode::Esc => self.should_quit = true,
             KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
@@ -330,6 +334,12 @@ fn event_loop(
                 Ok(path) => app.notice = Some(format!("report saved: {path}")),
                 Err(e) => app.last_error = Some(e.to_string()),
             }
+        }
+        if app.pending_clear {
+            app.pending_clear = false;
+            provider.clear_alerts();
+            app.alerts = AlertsSnapshot::default();
+            app.notice = Some("alerts cleared".to_string());
         }
         app.scan = provider.scan();
         if last_tick.elapsed() >= tick_rate {

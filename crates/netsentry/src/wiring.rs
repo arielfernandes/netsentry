@@ -150,6 +150,12 @@ impl DataProvider for Services {
         let _ = self.device_store.save(&snapshot);
     }
 
+    fn clear_alerts(&mut self) {
+        self.monitor_security.clear();
+        self.detect_exposure.clear();
+        self.service_watch.clear();
+    }
+
     fn export_report(&mut self, filename: &str, content: &str) -> Result<String, AppError> {
         let path = config::state_path("reports").join(filename);
         if let Some(parent) = path.parent() {

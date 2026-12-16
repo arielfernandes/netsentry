@@ -35,6 +35,10 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         spans.push(Span::styled(" a ", t.selected()));
         spans.push(Span::styled(" alias  ", t.muted()));
     }
+    if app.view == View::Security {
+        spans.push(Span::styled(" x ", t.selected()));
+        spans.push(Span::styled(" clear  ", t.muted()));
+    }
     spans.push(Span::styled(" e ", t.selected()));
     spans.push(Span::styled(" export  ", t.muted()));
     spans.push(Span::styled(" t ", t.selected()));

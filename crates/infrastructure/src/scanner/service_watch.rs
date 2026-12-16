@@ -41,6 +41,12 @@ impl ServiceWatch {
             .map(|guard| guard.clone())
             .unwrap_or_default()
     }
+
+    pub fn clear(&self) {
+        if let Ok(mut guard) = self.alerts.lock() {
+            guard.clear();
+        }
+    }
 }
 
 fn run(shared: &Alerts) {

@@ -43,6 +43,11 @@ impl<C: ConnectionSource, T: ThreatIntel> DetectExposure<C, T> {
         }
     }
 
+    pub fn clear(&mut self) {
+        self.alerts.clear();
+        self.seen.clear();
+    }
+
     pub fn tick(&mut self) -> Result<AlertsSnapshot, AppError> {
         let connections = self.source.list_connections()?;
 

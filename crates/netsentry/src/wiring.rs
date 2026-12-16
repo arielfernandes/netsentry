@@ -150,6 +150,15 @@ impl DataProvider for Services {
         let _ = self.device_store.save(&snapshot);
     }
 
+    fn export_report(&mut self, filename: &str, content: &str) -> Result<String, AppError> {
+        let path = config::state_path("reports").join(filename);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| AppError::port("report", e))?;
+        }
+        std::fs::write(&path, content).map_err(|e| AppError::port("report", e))?;
+        Ok(path.display().to_string())
+    }
+
     fn set_device_alias(&mut self, mac: MacAddress, alias: Option<String>) {
         let snapshot = match self.marks.lock() {
             Ok(mut guard) => {

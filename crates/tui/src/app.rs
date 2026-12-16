@@ -2,11 +2,13 @@ use std::io;
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
+use chrono::Local;
 use netsentry_application::AppError;
 use netsentry_application::dto::{
     AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, ScanSnapshot,
     TrafficSnapshot,
 };
+use netsentry_domain::connection::ConnectionState;
 use netsentry_domain::device::TrustLevel;
 use netsentry_domain::shared::MacAddress;
 use ratatui::DefaultTerminal;
@@ -27,6 +29,7 @@ pub trait DataProvider {
     fn request_discovery(&mut self);
     fn set_device_trust(&mut self, mac: MacAddress, trust: TrustLevel);
     fn set_device_alias(&mut self, mac: MacAddress, alias: Option<String>);
+    fn export_report(&mut self, filename: &str, content: &str) -> Result<String, AppError>;
 }
 
 pub struct App {
@@ -40,6 +43,8 @@ pub struct App {
     pub selected_interface: usize,
     pub selected_device: usize,
     pub last_error: Option<String>,
+    pub notice: Option<String>,
+    pending_export: bool,
     pending_scan: Option<IpAddr>,
     pending_discovery: bool,
     pending_trust: Option<(MacAddress, TrustLevel)>,
@@ -62,6 +67,8 @@ impl App {
             selected_interface: 0,
             selected_device: 0,
             last_error: None,
+            notice: None,
+            pending_export: false,
             pending_scan: None,
             pending_discovery: false,
             pending_trust: None,
@@ -88,6 +95,7 @@ impl App {
                     self.view = view;
                 }
             }
+            KeyCode::Char('e') => self.pending_export = true,
             KeyCode::Char('t') => self.theme_index = (self.theme_index + 1) % Theme::ALL.len(),
             KeyCode::Char('q') | KeyCode::Esc => self.should_quit = true,
             KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
@@ -170,6 +178,76 @@ impl App {
         self.pending_trust.take()
     }
 
+    fn build_report(&self) -> String {
+        let mut out = String::new();
+        out.push_str("# NetSentry report\n\n");
+        out.push_str(&format!(
+            "Generated {}\n\n",
+            Local::now().format("%Y-%m-%d %H:%M:%S")
+        ));
+
+        out.push_str("## Interfaces\n\n");
+        for i in &self.traffic.interfaces {
+            out.push_str(&format!(
+                "- {} down {} up {}\n",
+                i.name, i.total_rx, i.total_tx
+            ));
+        }
+
+        out.push_str(&format!(
+            "\n## LAN devices ({})\n\n",
+            self.devices.devices.len()
+        ));
+        for d in &self.devices.devices {
+            out.push_str(&format!(
+                "- {} {} {} [{}]\n",
+                d.ip,
+                d.mac,
+                d.name,
+                trust_word(d.trust)
+            ));
+        }
+
+        let listening: Vec<_> = self
+            .connections
+            .connections
+            .iter()
+            .filter(|c| c.state == ConnectionState::Listen)
+            .collect();
+        out.push_str(&format!("\n## Listening ports ({})\n\n", listening.len()));
+        for c in listening {
+            out.push_str(&format!(
+                "- {} {} {}\n",
+                c.protocol,
+                c.local,
+                c.process_label()
+            ));
+        }
+
+        out.push_str(&format!("\n## Alerts ({})\n\n", self.alerts.alerts.len()));
+        for a in &self.alerts.alerts {
+            out.push_str(&format!(
+                "- [{:?}] {} — {}\n",
+                a.severity, a.title, a.detail
+            ));
+        }
+
+        out.push_str(&format!(
+            "\n## Connections ({})\n\n",
+            self.connections.connections.len()
+        ));
+        for c in self.connections.connections.iter().take(100) {
+            out.push_str(&format!(
+                "- {} {} -> {} {}\n",
+                c.protocol,
+                c.local,
+                c.remote_label(),
+                c.process_label()
+            ));
+        }
+        out
+    }
+
     fn refresh(&mut self, provider: &mut impl DataProvider) {
         self.last_error = None;
         match provider.traffic(Instant::now()) {
@@ -189,6 +267,14 @@ impl App {
             Err(e) => self.last_error = Some(e.to_string()),
         }
         self.health = provider.health();
+    }
+}
+
+fn trust_word(trust: TrustLevel) -> &'static str {
+    match trust {
+        TrustLevel::Trusted => "trusted",
+        TrustLevel::Blocked => "blocked",
+        TrustLevel::Unknown => "unknown",
     }
 }
 
@@ -235,6 +321,15 @@ fn event_loop(
         }
         if let Some((mac, alias)) = app.take_pending_alias() {
             provider.set_device_alias(mac, alias);
+        }
+        if app.pending_export {
+            app.pending_export = false;
+            let filename = format!("netsentry-{}.md", Local::now().format("%Y%m%d-%H%M%S"));
+            let content = app.build_report();
+            match provider.export_report(&filename, &content) {
+                Ok(path) => app.notice = Some(format!("report saved: {path}")),
+                Err(e) => app.last_error = Some(e.to_string()),
+            }
         }
         app.scan = provider.scan();
         if last_tick.elapsed() >= tick_rate {

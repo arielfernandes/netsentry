@@ -35,6 +35,8 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         spans.push(Span::styled(" a ", t.selected()));
         spans.push(Span::styled(" alias  ", t.muted()));
     }
+    spans.push(Span::styled(" e ", t.selected()));
+    spans.push(Span::styled(" export  ", t.muted()));
     spans.push(Span::styled(" t ", t.selected()));
     spans.push(Span::styled(" theme  ", t.muted()));
     spans.push(Span::styled(" q ", t.selected()));
@@ -49,6 +51,9 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     }
     if let Some(err) = &app.last_error {
         spans.push(Span::styled(format!("  ⚠ {err}"), t.error()));
+    }
+    if let Some(notice) = &app.notice {
+        spans.push(Span::styled(format!("  ✓ {notice}"), t.accent()));
     }
     frame.render_widget(Line::from(spans), area);
 }

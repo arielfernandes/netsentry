@@ -183,12 +183,21 @@ missing. Fetch the free, no-key DB-IP country-lite database (CC-BY licensed):
 | gunzip > ~/.config/netsentry/geoip-country.mmdb`. The SQLite history lives at
 `~/.config/netsentry/history.db` and is created on first run.
 
-Capture tab (DNS/mDNS/SNI) is built but dormant until the binary is granted
-`CAP_NET_RAW`: `sudo setcap cap_net_raw+ep ./target/debug/netsentry` (re-run after
-each rebuild; remove with `sudo setcap -r <binary>`). Without it the tab shows an
-off-state hint and the rest of the app is unaffected. On a switched network it
-sees this host's own DNS/SNI plus broadcast/multicast (mDNS, DHCP), not other
-devices' unicast traffic (that needs the router — see memory `router-monitoring`).
+Capture tab (DNS/mDNS/SNI) is built but dormant until the process has
+`CAP_NET_RAW`. Two ways to grant it:
+- **No host sudo (preferred here):** `./scripts/capture.sh` runs the binary in an
+  `archlinux` container with `--network host --cap-add NET_RAW`, mounting the host
+  binary and `~/.config/netsentry`. The user is in the `docker` group, so no sudo.
+  The archlinux image is used because the binary links the host's `libssl.so.4`.
+- **On the host:** `sudo setcap cap_net_raw+ep ./target/debug/netsentry` (re-run
+  after each rebuild; remove with `sudo setcap -r <binary>`). Note `sudo` via the
+  the sandboxed `!` prompt cannot read a password — run it in a real terminal.
+
+Without the capability the tab shows an off-state hint and the rest of the app is
+unaffected. On a switched network it sees this host's own DNS/SNI plus broadcast/
+multicast (mDNS, DHCP) — verified live: forward DNS for browsed domains and
+`_googlecast._tcp.local` from the LAN Chromecasts — not other devices' unicast
+traffic (that needs the router — see memory `router-monitoring`).
 
 Needs setcap / sudo (Phase 5/7):
 - nftables blocking of a device/endpoint — CAP_NET_ADMIN.

@@ -39,8 +39,13 @@ cargo clippy --all-targets     # lint (warnings denied in spirit)
 cargo fmt                      # format
 ```
 
-Keys: `1`–`5` switch view (overview, connections, lan, security, capture) ·
-`↑/↓` or `j/k` select interface · `t` cycle theme · `q`/`Esc` quit.
+Keys: `1`–`6` switch view (overview, connections, processes, lan, security,
+capture) · `↑/↓` or `j/k` select · `t` cycle theme · `q`/`Esc` quit.
+In the LAN view: `s` port-scan the selected host · `d` active subnet discovery ·
+`f`/`b`/`u` mark the selected device trusted/blocked/unknown · `a` edit its
+alias (Enter saves, Esc cancels). Trust and alias persist in
+`~/.config/netsentry/devices.json`. Drop a blocklist (IPs or CIDR, `#` comments)
+at `~/.config/netsentry/blocklist.txt` to flag malicious endpoints.
 
 ## UI architecture: tabbed views
 
@@ -77,16 +82,19 @@ config/default.toml
 | Reverse-DNS hostnames on connections (background, rootless) | done | `ReverseDnsCache` |
 | Active LAN discovery (subnet sweep, `d` in LAN view, rootless) | done | `SubnetSweeper` |
 | Internet health: TCP latency/jitter/loss (rootless) | done | `HealthMonitor`, overview |
-| SNI/DNS sniffing, GeoIP, pcap byte accounting | todo | Phase 2/7 (needs CAP_NET_RAW) |
-| Threat reputation (offline blocklist/Tor) | todo | needs a blocklist data file |
+| Processes view: connections grouped per process (rootless) | done | `tui/.../processes_table.rs`, View::Processes |
 | LAN device radar (neighbor table, new-device flag, OUI vendor, rootless) | done | `ProcfsDeviceScanner`, `MonitorDevices`, `oui` |
+| Full IEEE OUI vendors from the system file (fallback to built-in) | done | `oui::init`, `/usr/share/hwdata/oui.txt`, `[devices] oui_path` |
+| Device trust + alias, persisted across runs (`f/b/u`, `a` in LAN) | done | `DeviceMarks`, `JsonKnownDeviceStore`, `~/.config/netsentry/devices.json` |
+| Friendly device names over SSDP/UPnP (background, rootless) | done | `SsdpDiscovery`, overlaid in `Services::devices` |
 | Security: ARP-spoofing + new-device alerts, listening-ports audit | done | `MonitorSecurity`, `ProcfsGatewaySource`, Security view |
+| Security: new listening port + suspicious destination alerts | done | `DetectExposure` |
+| Threat reputation (local blocklist, IPs + CIDR, v4/v6) | done | `FileThreatList`, `~/.config/netsentry/blocklist.txt`, `DetectExposure` |
 | TCP port scanner of LAN hosts (background, `s` in LAN view) | done | `ScanTarget`, `TcpConnectScanner` |
-| LAN radar: active ARP sweep, mDNS | todo | Phase 3 |
-| Security: port scan, threat blocklists, firewall actions | todo | Phase 5 |
-| Persistence (SQLite) + history | todo | Phase 4 |
-| Security alerts + firewall actions | todo | Phase 5 |
-| Internet health (ping/jitter/loss) | todo | Phase 6, domain ready in `health/` |
+| SNI/DNS sniffing, GeoIP, pcap byte accounting | todo | Phase 2/7 (needs CAP_NET_RAW) |
+| mDNS/Bonjour names (complement SSDP) | todo | Phase 3 (rootless, binary DNS parse) |
+| Persistence (SQLite) + history | todo | Phase 4 (device marks already persist as JSON) |
+| Firewall actions (block a device/endpoint) | todo | Phase 5 (needs CAP_NET_ADMIN/nftables) |
 | Full visibility + TLS interception | todo | Phase 7, see ADR 0003 |
 
 The domain for every phase is already modelled (`connection`, `device`,

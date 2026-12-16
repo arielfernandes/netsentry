@@ -41,9 +41,11 @@ cargo fmt                      # format
 
 Keys: `1`–`6` switch view (overview, connections, processes, lan, security,
 capture) · `↑/↓` or `j/k` select · `t` cycle theme · `q`/`Esc` quit.
-In the LAN view: `s` port-scan the selected host · `d` active subnet discovery ·
-`f`/`b`/`u` mark the selected device trusted/blocked/unknown · `a` edit its
-alias (Enter saves, Esc cancels). Trust and alias persist in
+In the LAN view: `s` port-scan the selected host (grabs HTTP/SSH/FTP/SMTP
+banners) · `d` active subnet discovery · `f`/`b`/`u` mark trusted/blocked/unknown
+· `a` edit alias (Enter saves, Esc cancels). In the Security view: `x` clears
+alerts. Anywhere: `e` exports a markdown report to
+`~/.config/netsentry/reports/`. Trust and alias persist in
 `~/.config/netsentry/devices.json`. Drop a blocklist (IPs or CIDR, `#` comments)
 at `~/.config/netsentry/blocklist.txt` to flag malicious endpoints.
 
@@ -93,7 +95,10 @@ config/default.toml
 | ARP watch: alert on any host's MAC change (not just gateway) | done | `MonitorSecurity::check_mac_changes`, `AlertKind::MacChanged` |
 | Service watch: background re-scan, alert on newly opened LAN ports | done | `ServiceWatch` |
 | TCP port scanner of LAN hosts (background, `s` in LAN view) | done | `ScanTarget`, `TcpConnectScanner` |
-| HTTP banner (Server/title) for open web ports in the scan | done | `http_banner`, `OpenPort::banner`, scan panel |
+| Service banners (HTTP Server/title, SSH/FTP/SMTP greeting) in the scan | done | `service_banner`, `OpenPort::banner`, scan panel |
+| Exposed-listener flag (0.0.0.0 vs loopback) in the audit | done | `listening_table` SCOPE column |
+| Clear/ack alerts (`x` in Security) | done | `*::clear`, `Services::clear_alerts` |
+| Export markdown network report (`e`) | done | `App::build_report`, `Services::export_report` |
 | GeoIP country + ASN per connection | todo | rootless; needs a MaxMind `.mmdb` (install `geoip-database` or configure a path) |
 | SNI/DNS sniffing, pcap byte accounting | todo | Phase 2/7 (needs CAP_NET_RAW) |
 | mDNS/Bonjour names (complement SSDP) | todo | Phase 3 (rootless, binary DNS parse) |

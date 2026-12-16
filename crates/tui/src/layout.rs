@@ -24,7 +24,7 @@ pub fn render(frame: &mut Frame, app: &App) {
     match app.view {
         View::Overview => overview(frame, body, app),
         View::Connections => widgets::connections_table::render(frame, body, app),
-        View::Lan => widgets::devices_table::render(frame, body, app),
+        View::Lan => lan(frame, body, app),
         View::Security => security(frame, body, app),
         View::Capture => widgets::notice::render(
             frame,
@@ -48,6 +48,14 @@ fn overview(frame: &mut Frame, area: Rect, app: &App) {
     widgets::traffic_chart::render(frame, chart, app);
     widgets::interfaces_table::render(frame, interfaces, app);
     widgets::alerts_panel::render(frame, alerts, app);
+}
+
+fn lan(frame: &mut Frame, area: Rect, app: &App) {
+    let [devices, scan] =
+        Layout::horizontal([Constraint::Percentage(60), Constraint::Fill(1)]).areas(area);
+
+    widgets::devices_table::render(frame, devices, app);
+    widgets::scan_panel::render(frame, scan, app);
 }
 
 fn security(frame: &mut Frame, area: Rect, app: &App) {

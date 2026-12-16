@@ -1,7 +1,7 @@
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Cell, Row, Table};
+use ratatui::widgets::{Cell, Row, Table, TableState};
 
 use netsentry_application::dto::DeviceView;
 use netsentry_domain::device::TrustLevel;
@@ -32,12 +32,14 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Constraint::Length(8),
     ];
 
-    let label = format!("lan devices ({})", devices.len());
+    let label = format!("lan devices ({})  ·  s scan", devices.len());
     let table = Table::new(rows, widths)
         .header(header)
+        .row_highlight_style(t.selected())
         .block(panel::rounded(t).title(panel::title(t, '3', &label)));
 
-    frame.render_widget(table, area);
+    let mut state = TableState::default().with_selected(Some(app.selected_device));
+    frame.render_stateful_widget(table, area, &mut state);
 }
 
 fn name_cell(d: &DeviceView) -> Line<'static> {

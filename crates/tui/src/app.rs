@@ -1,9 +1,10 @@
 use std::io;
+use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, TrafficSnapshot,
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, ScanSnapshot, TrafficSnapshot,
 };
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
@@ -17,6 +18,8 @@ pub trait DataProvider {
     fn connections(&mut self) -> Result<ConnectionsSnapshot, AppError>;
     fn devices(&mut self) -> Result<DevicesSnapshot, AppError>;
     fn alerts(&mut self) -> Result<AlertsSnapshot, AppError>;
+    fn request_scan(&mut self, target: IpAddr);
+    fn scan(&mut self) -> ScanSnapshot;
 }
 
 pub struct App {
@@ -24,9 +27,12 @@ pub struct App {
     pub connections: ConnectionsSnapshot,
     pub devices: DevicesSnapshot,
     pub alerts: AlertsSnapshot,
+    pub scan: ScanSnapshot,
     pub view: View,
     pub selected_interface: usize,
+    pub selected_device: usize,
     pub last_error: Option<String>,
+    pending_scan: Option<IpAddr>,
     theme_index: usize,
     should_quit: bool,
 }
@@ -38,9 +44,12 @@ impl App {
             connections: ConnectionsSnapshot::default(),
             devices: DevicesSnapshot::default(),
             alerts: AlertsSnapshot::default(),
+            scan: ScanSnapshot::default(),
             view: View::Overview,
             selected_interface: 0,
+            selected_device: 0,
             last_error: None,
+            pending_scan: None,
             theme_index: Theme::index_of(theme),
             should_quit: false,
         }
@@ -60,15 +69,29 @@ impl App {
             KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
                 self.should_quit = true
             }
-            KeyCode::Down | KeyCode::Char('j') => {
-                let max = self.traffic.interfaces.len().saturating_sub(1);
-                self.selected_interface = (self.selected_interface + 1).min(max);
+            KeyCode::Char('s') if self.view == View::Lan => {
+                if let Some(device) = self.devices.devices.get(self.selected_device) {
+                    self.pending_scan = Some(device.ip);
+                }
             }
-            KeyCode::Up | KeyCode::Char('k') => {
-                self.selected_interface = self.selected_interface.saturating_sub(1);
-            }
+            KeyCode::Down | KeyCode::Char('j') => self.move_selection(1),
+            KeyCode::Up | KeyCode::Char('k') => self.move_selection(-1),
             _ => {}
         }
+    }
+
+    fn move_selection(&mut self, delta: isize) {
+        if self.view == View::Lan {
+            let max = self.devices.devices.len().saturating_sub(1);
+            self.selected_device = step(self.selected_device, delta, max);
+        } else {
+            let max = self.traffic.interfaces.len().saturating_sub(1);
+            self.selected_interface = step(self.selected_interface, delta, max);
+        }
+    }
+
+    fn take_pending_scan(&mut self) -> Option<IpAddr> {
+        self.pending_scan.take()
     }
 
     fn refresh(&mut self, provider: &mut impl DataProvider) {
@@ -90,6 +113,11 @@ impl App {
             Err(e) => self.last_error = Some(e.to_string()),
         }
     }
+}
+
+fn step(current: usize, delta: isize, max: usize) -> usize {
+    let next = current as isize + delta;
+    next.clamp(0, max as isize) as usize
 }
 
 pub fn run(provider: impl DataProvider, tick_rate: Duration, theme: &str) -> io::Result<()> {
@@ -119,6 +147,10 @@ fn event_loop(
         {
             app.on_key(key.code, key.modifiers);
         }
+        if let Some(target) = app.take_pending_scan() {
+            provider.request_scan(target);
+        }
+        app.scan = provider.scan();
         if last_tick.elapsed() >= tick_rate {
             app.refresh(&mut provider);
             last_tick = Instant::now();

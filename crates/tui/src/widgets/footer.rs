@@ -3,6 +3,7 @@ use ratatui::layout::Rect;
 use ratatui::text::{Line, Span};
 
 use crate::app::App;
+use crate::view::View;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
@@ -11,11 +12,15 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Span::styled(" views  ", t.muted()),
         Span::styled(" ↑/↓ ", t.selected()),
         Span::styled(" select  ", t.muted()),
-        Span::styled(" t ", t.selected()),
-        Span::styled(" theme  ", t.muted()),
-        Span::styled(" q ", t.selected()),
-        Span::styled(" quit ", t.muted()),
     ];
+    if app.view == View::Lan {
+        spans.push(Span::styled(" s ", t.selected()));
+        spans.push(Span::styled(" scan  ", t.muted()));
+    }
+    spans.push(Span::styled(" t ", t.selected()));
+    spans.push(Span::styled(" theme  ", t.muted()));
+    spans.push(Span::styled(" q ", t.selected()));
+    spans.push(Span::styled(" quit ", t.muted()));
 
     let alerts = app.alerts.alerts.len();
     if alerts > 0 {

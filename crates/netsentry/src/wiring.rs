@@ -1,16 +1,20 @@
+use std::net::IpAddr;
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
 use std::time::Instant;
 
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, TrafficSnapshot,
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, ScanSnapshot, ScanStatus, TrafficSnapshot,
 };
 use netsentry_application::use_cases::{
-    MonitorConnections, MonitorDevices, MonitorSecurity, MonitorTraffic,
+    MonitorConnections, MonitorDevices, MonitorSecurity, MonitorTraffic, ScanTarget,
 };
 use netsentry_infrastructure::linux::{
     ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsGatewaySource, ProcfsProcessResolver,
     SysfsTrafficSource,
 };
+use netsentry_infrastructure::scanner::TcpConnectScanner;
 use netsentry_tui::DataProvider;
 
 use crate::config::Config;
@@ -20,6 +24,8 @@ pub struct Services {
     monitor_connections: MonitorConnections<ProcfsConnectionSource, ProcfsProcessResolver>,
     monitor_devices: MonitorDevices<ProcfsDeviceScanner>,
     monitor_security: MonitorSecurity<ProcfsDeviceScanner, ProcfsGatewaySource>,
+    scan: ScanSnapshot,
+    scan_rx: Option<Receiver<ScanSnapshot>>,
 }
 
 impl DataProvider for Services {
@@ -37,6 +43,36 @@ impl DataProvider for Services {
 
     fn alerts(&mut self) -> Result<AlertsSnapshot, AppError> {
         self.monitor_security.tick()
+    }
+
+    fn request_scan(&mut self, target: IpAddr) {
+        self.scan = ScanSnapshot {
+            target: Some(target),
+            status: ScanStatus::Running,
+            open: Vec::new(),
+        };
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            let result = ScanTarget::new(TcpConnectScanner::new())
+                .run(target)
+                .unwrap_or_else(|_| ScanSnapshot {
+                    target: Some(target),
+                    status: ScanStatus::Done,
+                    open: Vec::new(),
+                });
+            let _ = tx.send(result);
+        });
+        self.scan_rx = Some(rx);
+    }
+
+    fn scan(&mut self) -> ScanSnapshot {
+        if let Some(rx) = &self.scan_rx
+            && let Ok(snapshot) = rx.try_recv()
+        {
+            self.scan = snapshot;
+            self.scan_rx = None;
+        }
+        self.scan.clone()
     }
 }
 
@@ -58,5 +94,7 @@ pub fn build(config: &Config) -> Services {
         monitor_connections,
         monitor_devices,
         monitor_security,
+        scan: ScanSnapshot::default(),
+        scan_rx: None,
     }
 }

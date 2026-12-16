@@ -24,13 +24,14 @@ pub fn render(frame: &mut Frame, app: &App) {
     match app.view {
         View::Overview => overview(frame, body, app),
         View::Connections => widgets::connections_table::render(frame, body, app),
+        View::Processes => widgets::processes_table::render(frame, body, app),
         View::Lan => lan(frame, body, app),
         View::Security => security(frame, body, app),
         View::Capture => widgets::notice::render(
             frame,
             body,
             theme,
-            '5',
+            '6',
             "capture",
             "Phase 7: packet capture, DNS/SNI and TLS interception (own devices)",
         ),

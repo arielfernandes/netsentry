@@ -8,7 +8,7 @@ use crate::view::View;
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
     let mut spans = vec![
-        Span::styled(" 1-5 ", t.selected()),
+        Span::styled(" 1-6 ", t.selected()),
         Span::styled(" views  ", t.muted()),
         Span::styled(" ↑/↓ ", t.selected()),
         Span::styled(" select  ", t.muted()),
@@ -27,7 +27,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let alerts = app.alerts.alerts.len();
     if alerts > 0 {
         spans.push(Span::styled(
-            format!("  ⚠ {alerts} alert(s) · press 4"),
+            format!("  ⚠ {alerts} alert(s) · press 5"),
             t.error(),
         ));
     }

@@ -8,6 +8,7 @@ pub mod interfaces_table;
 pub mod listening_table;
 pub mod notice;
 pub mod panel;
+pub mod processes_table;
 pub mod scan_panel;
 pub mod tabbar;
 pub mod traffic_chart;

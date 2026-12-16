@@ -69,7 +69,9 @@ impl App {
     fn on_key(&mut self, code: KeyCode, modifiers: KeyModifiers) {
         match code {
             KeyCode::Char(c) if View::from_key(c).is_some() => {
-                self.view = View::from_key(c).unwrap();
+                if let Some(view) = View::from_key(c) {
+                    self.view = view;
+                }
             }
             KeyCode::Char('t') => self.theme_index = (self.theme_index + 1) % Theme::ALL.len(),
             KeyCode::Char('q') | KeyCode::Esc => self.should_quit = true,

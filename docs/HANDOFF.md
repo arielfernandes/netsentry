@@ -74,7 +74,11 @@ config/default.toml
 | Theme system (4 themes, `t` to cycle) | done | `tui/src/theme.rs` |
 | Config file loading | done | `netsentry/src/config.rs` |
 | Connections + owning process (rootless) | done | `ProcfsConnectionSource`, `ProcfsProcessResolver`, `MonitorConnections` |
-| DNS/SNI hostnames, GeoIP, pcap byte accounting | todo | Phase 2 |
+| Reverse-DNS hostnames on connections (background, rootless) | done | `ReverseDnsCache` |
+| Active LAN discovery (subnet sweep, `d` in LAN view, rootless) | done | `SubnetSweeper` |
+| Internet health: TCP latency/jitter/loss (rootless) | done | `HealthMonitor`, overview |
+| SNI/DNS sniffing, GeoIP, pcap byte accounting | todo | Phase 2/7 (needs CAP_NET_RAW) |
+| Threat reputation (offline blocklist/Tor) | todo | needs a blocklist data file |
 | LAN device radar (neighbor table, new-device flag, OUI vendor, rootless) | done | `ProcfsDeviceScanner`, `MonitorDevices`, `oui` |
 | Security: ARP-spoofing + new-device alerts, listening-ports audit | done | `MonitorSecurity`, `ProcfsGatewaySource`, Security view |
 | TCP port scanner of LAN hosts (background, `s` in LAN view) | done | `ScanTarget`, `TcpConnectScanner` |

@@ -163,8 +163,30 @@ The project deliberately contains **no** detection-evasion, no traffic that
 hides NetSentry's presence, and nothing aimed at hosts outside the operator's
 own network, nor at reading other users' content. Keep it that way.
 
-## Next concrete steps
+## Next concrete steps (backlog)
 
-See ROADMAP Phase 2 and Phase 7. Immediate: finish `MonitorConnections`
-(connections + owning process), then add the listening-ports audit view, then
-start Phase 7's capture adapter behind the `PacketCapture` port.
+The rootless, no-new-dependency queue is done (traffic, health, connections +
+reverse DNS, processes, LAN radar with OUI/SSDP/discovery/scan+banner, trust +
+alias persistence, online/offline + first-seen, alert centre incl. ARP/threat/
+new-port/suspicious-dest/new-service, listening audit with TCP+UDP + exposed
+flag, DNS/gateway audit, filter, report export). What remains needs a decision
+or a capability:
+
+Needs a dependency or a data file:
+- GeoIP country/ASN per remote IP — needs a `.mmdb` database (install
+  `geoip-database` or point to a path); then a `maxminddb`-backed `ThreatIntel`-
+  style port.
+- SQLite connection history (forensics / beaconing) — adds `rusqlite` + a browse UI.
+- Passive TLS certificate inspection — adds `rustls`.
+
+Needs setcap / sudo (Phase 5/7):
+- pcap sniffer + DNS/SNI extraction (Capture tab) — CAP_NET_RAW.
+- nftables blocking of a device/endpoint — CAP_NET_ADMIN.
+- TLS interception for the operator's OWN devices only — Phase 7.
+
+Router / tenant-traffic visibility (deferred — see memory `router-monitoring`):
+the gateway is a **locked ISP-managed router** (no SSH; ISP-managed via TR-069), so
+the conntrack/dnsmasq-over-SSH collector is not possible on it. Three paths when
+revisited: (A) scrape the ISP router web admin's connected-devices list (needs admin
+password); (B) inline device — ISP router in bridge mode + own box (Pi/mini-PC/OpenWRT)
+reading conntrack + dnsmasq (full visibility, costs hardware); (C) stay host-based.

@@ -12,7 +12,7 @@ use netsentry_application::dto::{
 use netsentry_application::marks::DeviceMarks;
 use netsentry_application::ports::GatewaySource;
 use netsentry_application::use_cases::{
-    MonitorConnections, MonitorDevices, MonitorSecurity, MonitorTraffic, ScanTarget,
+    DetectExposure, MonitorConnections, MonitorDevices, MonitorSecurity, MonitorTraffic, ScanTarget,
 };
 use netsentry_domain::device::TrustLevel;
 use netsentry_domain::shared::MacAddress;
@@ -33,6 +33,7 @@ pub struct Services {
     monitor_connections: MonitorConnections<ProcfsConnectionSource, ProcfsProcessResolver>,
     monitor_devices: MonitorDevices<ProcfsDeviceScanner>,
     monitor_security: MonitorSecurity<ProcfsDeviceScanner, ProcfsGatewaySource>,
+    detect_exposure: DetectExposure<ProcfsConnectionSource>,
     reverse_dns: ReverseDnsCache,
     health: HealthMonitor,
     marks: DeviceMarks,
@@ -59,7 +60,13 @@ impl DataProvider for Services {
     }
 
     fn alerts(&mut self) -> Result<AlertsSnapshot, AppError> {
-        self.monitor_security.tick()
+        let mut snapshot = self.monitor_security.tick()?;
+        let exposure = self.detect_exposure.tick()?;
+        snapshot.alerts.extend(exposure.alerts);
+        snapshot
+            .alerts
+            .sort_by_key(|a| std::cmp::Reverse(a.severity));
+        Ok(snapshot)
     }
 
     fn health(&mut self) -> HealthSnapshot {
@@ -131,6 +138,8 @@ pub fn build(config: &Config) -> Services {
     let monitor_security =
         MonitorSecurity::new(ProcfsDeviceScanner::new(), ProcfsGatewaySource::new());
 
+    let detect_exposure = DetectExposure::new(ProcfsConnectionSource::new());
+
     let health = HealthMonitor::new(health_targets());
 
     Services {
@@ -138,6 +147,7 @@ pub fn build(config: &Config) -> Services {
         monitor_connections,
         monitor_devices,
         monitor_security,
+        detect_exposure,
         reverse_dns: ReverseDnsCache::new(),
         health,
         marks,

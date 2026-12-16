@@ -31,6 +31,7 @@
 - Alerts: new device ✅, ARP spoofing (gateway MAC changed) ✅ (`MonitorSecurity`),
   port scan, unusual upload.
 - Listening-ports audit ✅ (Security view).
+- TCP connect port scanner ✅ (`ScanTarget`, `TcpConnectScanner`, LAN view, `s` key).
 - Threat intel blocklists (offline), Tor exit nodes.
 - Listening ports audit.
 - Actions: block IP/port via nftables, kill process, export pcap.

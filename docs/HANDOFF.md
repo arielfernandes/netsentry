@@ -76,7 +76,8 @@ config/default.toml
 | Connections + owning process (rootless) | done | `ProcfsConnectionSource`, `ProcfsProcessResolver`, `MonitorConnections` |
 | DNS/SNI hostnames, GeoIP, pcap byte accounting | todo | Phase 2 |
 | LAN device radar (neighbor table, new-device flag, OUI vendor, rootless) | done | `ProcfsDeviceScanner`, `MonitorDevices`, `oui` |
-| Security: ARP-spoofing + new-device alerts, listening-ports audit | in progress | `MonitorSecurity`, `ProcfsGatewaySource`, Security view |
+| Security: ARP-spoofing + new-device alerts, listening-ports audit | done | `MonitorSecurity`, `ProcfsGatewaySource`, Security view |
+| TCP port scanner of LAN hosts (background, `s` in LAN view) | done | `ScanTarget`, `TcpConnectScanner` |
 | LAN radar: active ARP sweep, mDNS | todo | Phase 3 |
 | Security: port scan, threat blocklists, firewall actions | todo | Phase 5 |
 | Persistence (SQLite) + history | todo | Phase 4 |

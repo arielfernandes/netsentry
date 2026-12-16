@@ -16,8 +16,10 @@ how much bandwidth is consumed, and raises alerts on suspicious activity.
 | 4     | Persistence (SQLite) + historical usage            | ⏳      |
 | 5     | Security: alerts, ARP spoofing, port scan, blocking| ⏳      |
 | 6     | Internet health (latency, jitter, loss)            | ⏳      |
+| 7     | Full visibility + TLS interception (own network)   | ⏳      |
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) for details.
+See [docs/ROADMAP.md](docs/ROADMAP.md) for details and
+[docs/HANDOFF.md](docs/HANDOFF.md) to pick the project up cold.
 
 ## Quick start
 
@@ -25,7 +27,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for details.
 cargo run --release
 ```
 
-Keys: `↑/↓` or `j/k` select interface · `q` quit.
+Keys: `↑/↓` or `j/k` select interface · `t` cycle theme · `q` quit.
 
 ## Permissions
 
@@ -51,3 +53,11 @@ sudo setcap cap_net_raw,cap_net_admin=eip target/release/netsentry
 - [Conventions](docs/CONVENTIONS.md) — naming, file layout, testing
 - [Roadmap](docs/ROADMAP.md)
 - [ADRs](docs/adr/) — architectural decisions and why
+- [Handoff](docs/HANDOFF.md) — cold-start guide for any developer or machine
+
+## Scope
+
+NetSentry's active and interception features (Phases 5 and 7) are for **networks
+and devices you own or are authorized to test**. TLS interception works only on
+devices where you install NetSentry's own CA; it does not defeat cert pinning or
+target third parties. See [ADR 0003](docs/adr/0003-traffic-interception.md).

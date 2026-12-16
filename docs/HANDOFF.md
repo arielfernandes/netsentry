@@ -1,0 +1,131 @@
+# Handoff
+
+This file lets any developer — human or machine — pick the project up cold.
+Read it first, then [ARCHITECTURE.md](ARCHITECTURE.md), [CONVENTIONS.md](CONVENTIONS.md)
+and [ROADMAP.md](ROADMAP.md). Obey the conventions strictly; they are enforced
+by review and partly by the compiler.
+
+## What NetSentry is
+
+A btop-style terminal dashboard for a single Linux host that answers, live:
+what is entering and leaving this machine, which process owns each connection,
+who is on the LAN, how much bandwidth each uses, the health of the link, and —
+on networks and devices the operator owns — the decrypted content of the
+traffic. The goal is total, honest situational awareness of one's own network.
+
+## Golden rules (do not break)
+
+- **Clean Architecture, one crate per layer.** Dependencies point inward only:
+  `domain` ← `application` ← {`infrastructure`, `tui`} ← `netsentry` (bin).
+  The compiler enforces this; if you need a backward dependency, you are
+  modelling it wrong.
+- **No comments in any source file** (no `//`, `///`, `//!`, no `#` in TOML).
+  Names, small functions and types carry the meaning. Explanations go in `docs/`.
+- **English everywhere** (code, identifiers, commits, docs).
+- **No `unwrap()`/`expect()` outside `#[cfg(test)]`.** Errors flow as
+  `DomainError` → `AppError` → `anyhow` (only at the binary's top level).
+- **One main type per file.** `mod.rs` only declares modules and re-exports.
+- Conventional Commits (`feat(scope): ...`, `fix`, `docs`, `refactor`).
+- Verify with: `cargo build`, `cargo test`, `cargo clippy --all-targets`,
+  `cargo fmt --check`. All must be clean before a commit.
+
+## Build / run / test
+
+```bash
+cargo run                      # debug TUI
+cargo run --release            # fast TUI
+cargo test                     # all crates
+cargo clippy --all-targets     # lint (warnings denied in spirit)
+cargo fmt                      # format
+```
+
+Keys: `↑/↓` or `j/k` select interface · `t` cycle theme · `q`/`Esc` quit.
+
+## Layout at a glance
+
+```
+crates/
+  domain/          entities, value objects, rules (std only, no I/O)
+  application/     use cases + ports (traits) + DTOs; knows only domain
+  infrastructure/  adapters: sysfs, procfs, pcap, nftables, sqlite, geoip
+  tui/             ratatui presentation; consumes DTOs via DataProvider
+  netsentry/       composition root: wiring.rs + main.rs + config.rs
+docs/              ARCHITECTURE, CONVENTIONS, ROADMAP, HANDOFF, adr/
+config/default.toml
+```
+
+## Current state (keep this table honest)
+
+| Area | State | Where |
+|------|-------|-------|
+| Workspace, docs, ADRs, CI-less verify loop | done | `docs/`, `Cargo.toml` |
+| Bandwidth per interface (Braille chart, table, keys) | done | `traffic/`, `SysfsTrafficSource`, `MonitorTraffic` |
+| Theme system (4 themes, `t` to cycle) | done | `tui/src/theme.rs` |
+| Config file loading | done | `netsentry/src/config.rs` |
+| Connections + owning process (rootless) | done | `ProcfsConnectionSource`, `ProcfsProcessResolver`, `MonitorConnections` |
+| DNS/SNI hostnames, GeoIP, pcap byte accounting | todo | Phase 2 |
+| LAN device radar (neighbor table, new-device flag, rootless) | in progress | `ProcfsDeviceScanner`, `MonitorDevices` |
+| LAN radar: active ARP sweep, mDNS, OUI vendor | todo | Phase 3 |
+| Persistence (SQLite) + history | todo | Phase 4 |
+| Security alerts + firewall actions | todo | Phase 5 |
+| Internet health (ping/jitter/loss) | todo | Phase 6, domain ready in `health/` |
+| Full visibility + TLS interception | todo | Phase 7, see ADR 0003 |
+
+The domain for every phase is already modelled (`connection`, `device`,
+`security`, `health`, `process`), and the application ports
+(`ConnectionSource`, `ProcessResolver`, `DeviceScanner`, `GeoResolver`,
+`Firewall`) are declared. Most remaining work is writing adapters and use cases
+against those ports, plus TUI panels.
+
+## How to add a feature (the ritual)
+
+1. Model it in `domain/src/<context>/` with unit tests.
+2. If new external data is needed, declare a port trait in
+   `application/src/ports/`.
+3. Write the use case in `application/src/use_cases/<verb_noun>.rs`; test it
+   with an in-memory fake port (see `monitor_traffic.rs` tests for the pattern).
+4. Implement the adapter in `infrastructure/src/<technology>/`; test against
+   fixture directories where possible.
+5. Add a DTO in `application/src/dto/` and a widget in `tui/src/widgets/`,
+   registered in `tui/src/layout.rs`.
+6. Wire it in `netsentry/src/wiring.rs`.
+
+## Security & authorization scope (read before Phase 5/7)
+
+NetSentry's active and interception features are built for **networks and
+devices the operator owns or is explicitly authorized to test**. Specifically:
+
+- **TLS interception** (Phase 7) works only on devices where the operator has
+  installed NetSentry's generated CA. It cannot silently decrypt third-party or
+  cert-pinned traffic — that is HTTPS working as designed, and the tool does not
+  try to defeat it.
+- **ARP redirection** and active scanning touch other hosts on the LAN; run them
+  only on a network you own or are authorized to test.
+- Firewall/kill actions (Phase 5) change system state and require capabilities;
+  they always prompt and are logged.
+
+### Shared / multi-tenant networks
+
+When other people (e.g. tenants) use the operator's connection, the operator has
+a legitimate need to protect the network and limit their own liability, but the
+other users are private third parties. The rule the project follows:
+
+- **Allowed for all devices on an owned network:** metadata-level visibility —
+  device radar, per-device bandwidth and quotas, flow destinations (DNS/SNI),
+  GeoIP, protocol, volume — plus threat detection (port scan, new device,
+  malicious endpoint, ARP spoofing) and firewall blocking/isolation.
+- **Restricted to the operator's own devices:** TLS content interception
+  (Phase 7). Decrypting third parties' HTTPS content is interception of private
+  communications, is unlawful in most jurisdictions, and creates liability for
+  the operator rather than protecting them. Do not build or wire it to target
+  other people's devices.
+
+The project deliberately contains **no** detection-evasion, no traffic that
+hides NetSentry's presence, and nothing aimed at hosts outside the operator's
+own network, nor at reading other users' content. Keep it that way.
+
+## Next concrete steps
+
+See ROADMAP Phase 2 and Phase 7. Immediate: finish `MonitorConnections`
+(connections + owning process), then add the listening-ports audit view, then
+start Phase 7's capture adapter behind the `PacketCapture` port.

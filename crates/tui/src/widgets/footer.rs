@@ -48,7 +48,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     }
     if matches!(
         app.view,
-        View::Connections | View::Processes | View::History
+        View::Connections | View::Processes | View::History | View::Capture
     ) {
         spans.push(Span::styled(" / ", t.selected()));
         let label = if app.filter.is_empty() {

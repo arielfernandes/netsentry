@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 use chrono::Local;
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, HistorySnapshot, NetInfo,
-    ScanSnapshot, TrafficSnapshot,
+    AlertsSnapshot, CaptureSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot,
+    HistorySnapshot, NetInfo, ScanSnapshot, TrafficSnapshot,
 };
 use netsentry_domain::connection::ConnectionState;
 use netsentry_domain::device::TrustLevel;
@@ -26,6 +26,7 @@ pub trait DataProvider {
     fn health(&mut self) -> HealthSnapshot;
     fn net_info(&mut self) -> NetInfo;
     fn history(&mut self) -> HistorySnapshot;
+    fn capture(&mut self) -> CaptureSnapshot;
     fn request_scan(&mut self, target: IpAddr);
     fn scan(&mut self) -> ScanSnapshot;
     fn request_discovery(&mut self);
@@ -43,6 +44,7 @@ pub struct App {
     pub health: HealthSnapshot,
     pub net_info: NetInfo,
     pub history: HistorySnapshot,
+    pub capture: CaptureSnapshot,
     pub scan: ScanSnapshot,
     pub view: View,
     pub selected_interface: usize,
@@ -72,6 +74,7 @@ impl App {
             health: HealthSnapshot::default(),
             net_info: NetInfo::default(),
             history: HistorySnapshot::default(),
+            capture: CaptureSnapshot::default(),
             scan: ScanSnapshot::default(),
             view: View::Overview,
             selected_interface: 0,
@@ -109,7 +112,7 @@ impl App {
             KeyCode::Char('/')
                 if matches!(
                     self.view,
-                    View::Connections | View::Processes | View::History
+                    View::Connections | View::Processes | View::History | View::Capture
                 ) =>
             {
                 self.filtering = true;
@@ -319,6 +322,9 @@ impl App {
         self.net_info = provider.net_info();
         if self.view == View::History {
             self.history = provider.history();
+        }
+        if self.view == View::Capture {
+            self.capture = provider.capture();
         }
     }
 }

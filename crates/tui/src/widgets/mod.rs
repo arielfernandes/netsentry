@@ -1,4 +1,5 @@
 pub mod alerts_panel;
+pub mod capture_table;
 pub mod connections_table;
 pub mod devices_table;
 pub mod footer;
@@ -8,7 +9,6 @@ pub mod history_table;
 pub mod interfaces_table;
 pub mod listening_table;
 pub mod netinfo_panel;
-pub mod notice;
 pub mod panel;
 pub mod processes_table;
 pub mod scan_panel;

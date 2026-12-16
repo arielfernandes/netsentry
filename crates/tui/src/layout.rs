@@ -28,14 +28,7 @@ pub fn render(frame: &mut Frame, app: &App) {
         View::Lan => lan(frame, body, app),
         View::Security => security(frame, body, app),
         View::History => widgets::history_table::render(frame, body, app),
-        View::Capture => widgets::notice::render(
-            frame,
-            body,
-            theme,
-            '7',
-            "capture",
-            "Phase 7: packet capture, DNS/SNI and TLS interception (own devices)",
-        ),
+        View::Capture => widgets::capture_table::render(frame, body, app),
     }
 
     widgets::footer::render(frame, footer, app);

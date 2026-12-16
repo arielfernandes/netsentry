@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, HistorySnapshot, NetInfo,
-    ScanSnapshot, ScanStatus, TrafficSnapshot,
+    AlertsSnapshot, CaptureSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot,
+    HistorySnapshot, NetInfo, ScanSnapshot, ScanStatus, TrafficSnapshot,
 };
 use netsentry_application::marks::DeviceMarks;
 use netsentry_application::ports::GatewaySource;
@@ -18,6 +18,7 @@ use netsentry_application::use_cases::{
 use netsentry_domain::connection::ConnectionState;
 use netsentry_domain::device::TrustLevel;
 use netsentry_domain::shared::MacAddress;
+use netsentry_infrastructure::capture::AfPacketCapture;
 use netsentry_infrastructure::discovery::SsdpDiscovery;
 use netsentry_infrastructure::dns::ReverseDnsCache;
 use netsentry_infrastructure::geoip::MaxmindGeoLocator;
@@ -56,6 +57,7 @@ pub struct Services {
     device_store: JsonKnownDeviceStore,
     history: ConnectionHistory,
     prev_endpoints: HashSet<String>,
+    capture: AfPacketCapture,
     scan: ScanSnapshot,
     scan_rx: Option<Receiver<ScanSnapshot>>,
 }
@@ -156,6 +158,10 @@ impl DataProvider for Services {
 
     fn history(&mut self) -> HistorySnapshot {
         self.history.snapshot(HISTORY_LIMIT)
+    }
+
+    fn capture(&mut self) -> CaptureSnapshot {
+        self.capture.snapshot()
     }
 
     fn request_scan(&mut self, target: IpAddr) {
@@ -281,6 +287,7 @@ pub fn build(config: &Config) -> Services {
         device_store,
         history: ConnectionHistory::open(&config::state_path("history.db")),
         prev_endpoints: HashSet::new(),
+        capture: AfPacketCapture::new(),
         scan: ScanSnapshot::default(),
         scan_rx: None,
     }

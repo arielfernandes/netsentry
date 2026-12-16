@@ -9,12 +9,15 @@ use crate::AppError;
 use crate::dto::{AlertView, AlertsSnapshot};
 use crate::ports::{DeviceScanner, GatewaySource};
 
+const ABSORB_WINDOW: u8 = 4;
+
 pub struct MonitorSecurity<D: DeviceScanner, G: GatewaySource> {
     scanner: D,
     gateway: G,
     known_macs: HashSet<MacAddress>,
     gateway_mac: Option<MacAddress>,
     baseline_done: bool,
+    absorb_ticks: u8,
     alerts: Vec<Alert>,
     seen: HashSet<String>,
 }
@@ -27,9 +30,14 @@ impl<D: DeviceScanner, G: GatewaySource> MonitorSecurity<D, G> {
             known_macs: HashSet::new(),
             gateway_mac: None,
             baseline_done: false,
+            absorb_ticks: 0,
             alerts: Vec::new(),
             seen: HashSet::new(),
         }
+    }
+
+    pub fn absorb_discovered(&mut self) {
+        self.absorb_ticks = ABSORB_WINDOW;
     }
 
     pub fn tick(&mut self) -> Result<AlertsSnapshot, AppError> {
@@ -38,7 +46,15 @@ impl<D: DeviceScanner, G: GatewaySource> MonitorSecurity<D, G> {
         let gateway_ip = self.gateway.default_gateway()?;
 
         if self.baseline_done {
-            self.check_new_devices(&devices, gateway_ip);
+            if self.absorb_ticks > 0 {
+                if self.has_unknown(&devices, gateway_ip) {
+                    self.absorb_ticks = ABSORB_WINDOW;
+                } else {
+                    self.absorb_ticks -= 1;
+                }
+            } else {
+                self.check_new_devices(&devices, gateway_ip);
+            }
             self.check_arp_spoofing(gateway_ip, &by_ip);
         }
 
@@ -53,6 +69,16 @@ impl<D: DeviceScanner, G: GatewaySource> MonitorSecurity<D, G> {
         self.baseline_done = true;
 
         Ok(self.snapshot())
+    }
+
+    fn has_unknown(
+        &self,
+        devices: &[netsentry_domain::device::Device],
+        gateway_ip: Option<IpAddr>,
+    ) -> bool {
+        devices
+            .iter()
+            .any(|d| !self.known_macs.contains(&d.mac) && Some(d.ip) != gateway_ip)
     }
 
     fn check_new_devices(
@@ -228,5 +254,27 @@ mod tests {
         assert_eq!(second.alerts.len(), 1);
         assert_eq!(second.alerts[0].title, "new device");
         assert_eq!(third.alerts.len(), 1);
+    }
+
+    #[test]
+    fn absorb_discovered_suppresses_new_device_alert() {
+        let discovered = vec![
+            device("192.168.0.1", "aa:aa:aa:aa:aa:aa"),
+            device("192.168.0.50", "cc:cc:cc:cc:cc:cc"),
+        ];
+        let scanner = FakeScanner(RefCell::new(vec![
+            vec![device("192.168.0.1", "aa:aa:aa:aa:aa:aa")],
+            discovered.clone(),
+            discovered,
+        ]));
+        let mut uc = MonitorSecurity::new(scanner, FixedGateway(gw()));
+
+        uc.tick().unwrap();
+        uc.absorb_discovered();
+        let during = uc.tick().unwrap();
+        let after = uc.tick().unwrap();
+
+        assert!(during.alerts.is_empty());
+        assert!(after.alerts.is_empty());
     }
 }

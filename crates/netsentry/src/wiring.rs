@@ -90,6 +90,7 @@ impl DataProvider for Services {
     }
 
     fn request_discovery(&mut self) {
+        self.monitor_security.absorb_discovered();
         thread::spawn(|| {
             let _ = SubnetSweeper::new().sweep();
         });

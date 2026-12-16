@@ -42,11 +42,16 @@ pub fn render(frame: &mut Frame, app: &App) {
 fn overview(frame: &mut Frame, area: Rect, app: &App) {
     let [chart, bottom] =
         Layout::vertical([Constraint::Percentage(55), Constraint::Fill(1)]).areas(area);
-    let [interfaces, alerts] =
-        Layout::horizontal([Constraint::Percentage(55), Constraint::Fill(1)]).areas(bottom);
+    let [interfaces, health, alerts] = Layout::horizontal([
+        Constraint::Percentage(40),
+        Constraint::Percentage(30),
+        Constraint::Fill(1),
+    ])
+    .areas(bottom);
 
     widgets::traffic_chart::render(frame, chart, app);
     widgets::interfaces_table::render(frame, interfaces, app);
+    widgets::health_panel::render(frame, health, app);
     widgets::alerts_panel::render(frame, alerts, app);
 }
 

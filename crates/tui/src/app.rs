@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, ScanSnapshot, TrafficSnapshot,
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, ScanSnapshot,
+    TrafficSnapshot,
 };
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
@@ -18,6 +19,7 @@ pub trait DataProvider {
     fn connections(&mut self) -> Result<ConnectionsSnapshot, AppError>;
     fn devices(&mut self) -> Result<DevicesSnapshot, AppError>;
     fn alerts(&mut self) -> Result<AlertsSnapshot, AppError>;
+    fn health(&mut self) -> HealthSnapshot;
     fn request_scan(&mut self, target: IpAddr);
     fn scan(&mut self) -> ScanSnapshot;
     fn request_discovery(&mut self);
@@ -28,6 +30,7 @@ pub struct App {
     pub connections: ConnectionsSnapshot,
     pub devices: DevicesSnapshot,
     pub alerts: AlertsSnapshot,
+    pub health: HealthSnapshot,
     pub scan: ScanSnapshot,
     pub view: View,
     pub selected_interface: usize,
@@ -46,6 +49,7 @@ impl App {
             connections: ConnectionsSnapshot::default(),
             devices: DevicesSnapshot::default(),
             alerts: AlertsSnapshot::default(),
+            health: HealthSnapshot::default(),
             scan: ScanSnapshot::default(),
             view: View::Overview,
             selected_interface: 0,
@@ -120,6 +124,7 @@ impl App {
             Ok(snapshot) => self.alerts = snapshot,
             Err(e) => self.last_error = Some(e.to_string()),
         }
+        self.health = provider.health();
     }
 }
 

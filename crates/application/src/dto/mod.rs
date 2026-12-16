@@ -1,11 +1,13 @@
 mod alerts_snapshot;
 mod connections_snapshot;
 mod devices_snapshot;
+mod health_snapshot;
 mod scan_snapshot;
 mod traffic_snapshot;
 
 pub use alerts_snapshot::{AlertView, AlertsSnapshot};
 pub use connections_snapshot::{ConnectionView, ConnectionsSnapshot};
 pub use devices_snapshot::{DeviceView, DevicesSnapshot};
+pub use health_snapshot::{HealthSnapshot, HealthView};
 pub use scan_snapshot::{OpenPort, ScanSnapshot, ScanStatus};
 pub use traffic_snapshot::{InterfaceTraffic, TrafficSnapshot};

@@ -1,16 +1,19 @@
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::Instant;
 
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, ScanSnapshot, ScanStatus, TrafficSnapshot,
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, ScanSnapshot, ScanStatus,
+    TrafficSnapshot,
 };
+use netsentry_application::ports::GatewaySource;
 use netsentry_application::use_cases::{
     MonitorConnections, MonitorDevices, MonitorSecurity, MonitorTraffic, ScanTarget,
 };
 use netsentry_infrastructure::dns::ReverseDnsCache;
+use netsentry_infrastructure::health::HealthMonitor;
 use netsentry_infrastructure::linux::{
     ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsGatewaySource, ProcfsProcessResolver,
     SysfsTrafficSource,
@@ -26,6 +29,7 @@ pub struct Services {
     monitor_devices: MonitorDevices<ProcfsDeviceScanner>,
     monitor_security: MonitorSecurity<ProcfsDeviceScanner, ProcfsGatewaySource>,
     reverse_dns: ReverseDnsCache,
+    health: HealthMonitor,
     scan: ScanSnapshot,
     scan_rx: Option<Receiver<ScanSnapshot>>,
 }
@@ -49,6 +53,10 @@ impl DataProvider for Services {
 
     fn alerts(&mut self) -> Result<AlertsSnapshot, AppError> {
         self.monitor_security.tick()
+    }
+
+    fn health(&mut self) -> HealthSnapshot {
+        self.health.snapshot()
     }
 
     fn request_scan(&mut self, target: IpAddr) {
@@ -101,13 +109,32 @@ pub fn build(config: &Config) -> Services {
     let monitor_security =
         MonitorSecurity::new(ProcfsDeviceScanner::new(), ProcfsGatewaySource::new());
 
+    let health = HealthMonitor::new(health_targets());
+
     Services {
         monitor_traffic,
         monitor_connections,
         monitor_devices,
         monitor_security,
         reverse_dns: ReverseDnsCache::new(),
+        health,
         scan: ScanSnapshot::default(),
         scan_rx: None,
     }
+}
+
+fn health_targets() -> Vec<(String, SocketAddr)> {
+    let mut targets = Vec::new();
+    if let Ok(Some(gateway)) = ProcfsGatewaySource::new().default_gateway() {
+        targets.push(("gateway".to_string(), SocketAddr::new(gateway, 80)));
+    }
+    targets.push((
+        "cloudflare".to_string(),
+        SocketAddr::new(IpAddr::from([1, 1, 1, 1]), 443),
+    ));
+    targets.push((
+        "google-dns".to_string(),
+        SocketAddr::new(IpAddr::from([8, 8, 8, 8]), 53),
+    ));
+    targets
 }

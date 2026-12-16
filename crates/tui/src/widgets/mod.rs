@@ -3,6 +3,7 @@ pub mod connections_table;
 pub mod devices_table;
 pub mod footer;
 pub mod header;
+pub mod health_panel;
 pub mod interfaces_table;
 pub mod listening_table;
 pub mod notice;

@@ -90,8 +90,12 @@ config/default.toml
 | Security: ARP-spoofing + new-device alerts, listening-ports audit | done | `MonitorSecurity`, `ProcfsGatewaySource`, Security view |
 | Security: new listening port + suspicious destination alerts | done | `DetectExposure` |
 | Threat reputation (local blocklist, IPs + CIDR, v4/v6) | done | `FileThreatList`, `~/.config/netsentry/blocklist.txt`, `DetectExposure` |
+| ARP watch: alert on any host's MAC change (not just gateway) | done | `MonitorSecurity::check_mac_changes`, `AlertKind::MacChanged` |
+| Service watch: background re-scan, alert on newly opened LAN ports | done | `ServiceWatch` |
 | TCP port scanner of LAN hosts (background, `s` in LAN view) | done | `ScanTarget`, `TcpConnectScanner` |
-| SNI/DNS sniffing, GeoIP, pcap byte accounting | todo | Phase 2/7 (needs CAP_NET_RAW) |
+| HTTP banner (Server/title) for open web ports in the scan | done | `http_banner`, `OpenPort::banner`, scan panel |
+| GeoIP country + ASN per connection | todo | rootless; needs a MaxMind `.mmdb` (install `geoip-database` or configure a path) |
+| SNI/DNS sniffing, pcap byte accounting | todo | Phase 2/7 (needs CAP_NET_RAW) |
 | mDNS/Bonjour names (complement SSDP) | todo | Phase 3 (rootless, binary DNS parse) |
 | Persistence (SQLite) + history | todo | Phase 4 (device marks already persist as JSON) |
 | Firewall actions (block a device/endpoint) | todo | Phase 5 (needs CAP_NET_ADMIN/nftables) |

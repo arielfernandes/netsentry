@@ -28,7 +28,9 @@
 - History view (daily/monthly usage).
 
 ## Phase 5 — Security
-- Alerts: new device, ARP spoofing (gateway MAC changed), port scan, unusual upload.
+- Alerts: new device ✅, ARP spoofing (gateway MAC changed) ✅ (`MonitorSecurity`),
+  port scan, unusual upload.
+- Listening-ports audit ✅ (Security view).
 - Threat intel blocklists (offline), Tor exit nodes.
 - Listening ports audit.
 - Actions: block IP/port via nftables, kill process, export pcap.

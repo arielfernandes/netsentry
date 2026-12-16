@@ -39,7 +39,18 @@ cargo clippy --all-targets     # lint (warnings denied in spirit)
 cargo fmt                      # format
 ```
 
-Keys: `↑/↓` or `j/k` select interface · `t` cycle theme · `q`/`Esc` quit.
+Keys: `1`–`5` switch view (overview, connections, lan, security, capture) ·
+`↑/↓` or `j/k` select interface · `t` cycle theme · `q`/`Esc` quit.
+
+## UI architecture: tabbed views
+
+The screen is one header line, one tab bar, a per-view body, and a footer. The
+view is chosen in `tui/src/view.rs` (`View` enum) and switched by number keys;
+`tui/src/layout.rs` routes each view to its widgets. Add a panel by writing a
+widget in `tui/src/widgets/`, using `widgets::panel::rounded`/`title` for the
+btop-style rounded box with a numbered hotkey, then placing it in the relevant
+view in `layout.rs`. Keep one dataset per `DataProvider` method and one snapshot
+field per feature on `App`.
 
 ## Layout at a glance
 
@@ -64,8 +75,10 @@ config/default.toml
 | Config file loading | done | `netsentry/src/config.rs` |
 | Connections + owning process (rootless) | done | `ProcfsConnectionSource`, `ProcfsProcessResolver`, `MonitorConnections` |
 | DNS/SNI hostnames, GeoIP, pcap byte accounting | todo | Phase 2 |
-| LAN device radar (neighbor table, new-device flag, rootless) | in progress | `ProcfsDeviceScanner`, `MonitorDevices` |
-| LAN radar: active ARP sweep, mDNS, OUI vendor | todo | Phase 3 |
+| LAN device radar (neighbor table, new-device flag, OUI vendor, rootless) | done | `ProcfsDeviceScanner`, `MonitorDevices`, `oui` |
+| Security: ARP-spoofing + new-device alerts, listening-ports audit | in progress | `MonitorSecurity`, `ProcfsGatewaySource`, Security view |
+| LAN radar: active ARP sweep, mDNS | todo | Phase 3 |
+| Security: port scan, threat blocklists, firewall actions | todo | Phase 5 |
 | Persistence (SQLite) + history | todo | Phase 4 |
 | Security alerts + firewall actions | todo | Phase 5 |
 | Internet health (ping/jitter/loss) | todo | Phase 6, domain ready in `health/` |

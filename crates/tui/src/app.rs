@@ -26,6 +26,7 @@ pub trait DataProvider {
     fn scan(&mut self) -> ScanSnapshot;
     fn request_discovery(&mut self);
     fn set_device_trust(&mut self, mac: MacAddress, trust: TrustLevel);
+    fn set_device_alias(&mut self, mac: MacAddress, alias: Option<String>);
 }
 
 pub struct App {
@@ -42,6 +43,8 @@ pub struct App {
     pending_scan: Option<IpAddr>,
     pending_discovery: bool,
     pending_trust: Option<(MacAddress, TrustLevel)>,
+    pending_alias: Option<(MacAddress, Option<String>)>,
+    pub editing: Option<(MacAddress, String)>,
     theme_index: usize,
     should_quit: bool,
 }
@@ -62,6 +65,8 @@ impl App {
             pending_scan: None,
             pending_discovery: false,
             pending_trust: None,
+            pending_alias: None,
+            editing: None,
             theme_index: Theme::index_of(theme),
             should_quit: false,
         }
@@ -72,7 +77,12 @@ impl App {
     }
 
     fn on_key(&mut self, code: KeyCode, modifiers: KeyModifiers) {
+        if self.editing.is_some() {
+            self.on_edit_key(code);
+            return;
+        }
         match code {
+            KeyCode::Char('a') if self.view == View::Lan => self.start_alias_edit(),
             KeyCode::Char(c) if View::from_key(c).is_some() => {
                 if let Some(view) = View::from_key(c) {
                     self.view = view;
@@ -96,6 +106,40 @@ impl App {
             KeyCode::Up | KeyCode::Char('k') => self.move_selection(-1),
             _ => {}
         }
+    }
+
+    fn on_edit_key(&mut self, code: KeyCode) {
+        let Some((mac, buffer)) = &mut self.editing else {
+            return;
+        };
+        match code {
+            KeyCode::Esc => self.editing = None,
+            KeyCode::Enter => {
+                let alias = buffer.trim();
+                let alias = if alias.is_empty() {
+                    None
+                } else {
+                    Some(alias.to_string())
+                };
+                self.pending_alias = Some((*mac, alias));
+                self.editing = None;
+            }
+            KeyCode::Backspace => {
+                buffer.pop();
+            }
+            KeyCode::Char(c) => buffer.push(c),
+            _ => {}
+        }
+    }
+
+    fn start_alias_edit(&mut self) {
+        if let Some(device) = self.devices.devices.get(self.selected_device) {
+            self.editing = Some((device.mac, String::new()));
+        }
+    }
+
+    fn take_pending_alias(&mut self) -> Option<(MacAddress, Option<String>)> {
+        self.pending_alias.take()
     }
 
     fn move_selection(&mut self, delta: isize) {
@@ -188,6 +232,9 @@ fn event_loop(
         }
         if let Some((mac, trust)) = app.take_pending_trust() {
             provider.set_device_trust(mac, trust);
+        }
+        if let Some((mac, alias)) = app.take_pending_alias() {
+            provider.set_device_alias(mac, alias);
         }
         app.scan = provider.scan();
         if last_tick.elapsed() >= tick_rate {

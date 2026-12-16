@@ -7,6 +7,18 @@ use crate::view::View;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
+
+    if let Some((_, buffer)) = &app.editing {
+        let line = Line::from(vec![
+            Span::styled(" alias ", t.selected()),
+            Span::styled(format!(" {buffer}"), t.title()),
+            Span::styled("_", t.accent()),
+            Span::styled("   enter save · esc cancel", t.muted()),
+        ]);
+        frame.render_widget(line, area);
+        return;
+    }
+
     let mut spans = vec![
         Span::styled(" 1-6 ", t.selected()),
         Span::styled(" views  ", t.muted()),
@@ -20,6 +32,8 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         spans.push(Span::styled(" discover  ", t.muted()));
         spans.push(Span::styled(" f/b/u ", t.selected()));
         spans.push(Span::styled(" trust  ", t.muted()));
+        spans.push(Span::styled(" a ", t.selected()));
+        spans.push(Span::styled(" alias  ", t.muted()));
     }
     spans.push(Span::styled(" t ", t.selected()));
     spans.push(Span::styled(" theme  ", t.muted()));

@@ -121,6 +121,17 @@ impl DataProvider for Services {
         };
         let _ = self.device_store.save(&snapshot);
     }
+
+    fn set_device_alias(&mut self, mac: MacAddress, alias: Option<String>) {
+        let snapshot = match self.marks.lock() {
+            Ok(mut guard) => {
+                guard.entry(mac).or_default().alias = alias;
+                guard.clone()
+            }
+            Err(_) => return,
+        };
+        let _ = self.device_store.save(&snapshot);
+    }
 }
 
 pub fn build(config: &Config) -> Services {

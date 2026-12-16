@@ -13,6 +13,8 @@ maxminddb = "0.24"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
+native-tls = "0.2.18"
+x509-parser = "0.18.1"
 
 [lints]
 workspace = true

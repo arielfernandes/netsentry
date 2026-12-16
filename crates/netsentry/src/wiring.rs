@@ -2,7 +2,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use netsentry_application::AppError;
 use netsentry_application::dto::{
@@ -30,7 +30,7 @@ use netsentry_infrastructure::persistence::{
     ConnectionHistory, ConnectionRecord, JsonKnownDeviceStore,
 };
 use netsentry_infrastructure::scanner::{
-    ServiceWatch, SubnetSweeper, TcpConnectScanner, service_banner,
+    ServiceWatch, SubnetSweeper, TcpConnectScanner, is_tls_port, probe_cert, service_banner,
 };
 use netsentry_infrastructure::threat::FileThreatList;
 use netsentry_tui::DataProvider;
@@ -38,6 +38,7 @@ use netsentry_tui::DataProvider;
 use crate::config::{self, Config};
 
 const HISTORY_LIMIT: u32 = 300;
+const TLS_PROBE_TIMEOUT: Duration = Duration::from_millis(2500);
 
 pub struct Services {
     monitor_traffic: MonitorTraffic<SysfsTrafficSource>,
@@ -151,7 +152,12 @@ impl DataProvider for Services {
                     open: Vec::new(),
                 });
             for open in &mut result.open {
-                open.banner = service_banner(target, open.port, open.service);
+                open.banner = if is_tls_port(open.port) {
+                    probe_cert(target, open.port, TLS_PROBE_TIMEOUT)
+                        .or_else(|| service_banner(target, open.port, open.service))
+                } else {
+                    service_banner(target, open.port, open.service)
+                };
             }
             let _ = tx.send(result);
         });

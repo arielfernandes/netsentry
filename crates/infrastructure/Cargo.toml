@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 netsentry-domain.workspace = true
 netsentry-application.workspace = true
+dns-lookup = "2"
 
 [lints]
 workspace = true

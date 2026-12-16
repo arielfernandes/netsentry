@@ -1,4 +1,5 @@
 pub mod capture;
+pub mod dns;
 pub mod firewall;
 pub mod geoip;
 pub mod linux;

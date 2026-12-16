@@ -10,6 +10,7 @@ use netsentry_application::dto::{
 use netsentry_application::use_cases::{
     MonitorConnections, MonitorDevices, MonitorSecurity, MonitorTraffic, ScanTarget,
 };
+use netsentry_infrastructure::dns::ReverseDnsCache;
 use netsentry_infrastructure::linux::{
     ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsGatewaySource, ProcfsProcessResolver,
     SysfsTrafficSource,
@@ -24,6 +25,7 @@ pub struct Services {
     monitor_connections: MonitorConnections<ProcfsConnectionSource, ProcfsProcessResolver>,
     monitor_devices: MonitorDevices<ProcfsDeviceScanner>,
     monitor_security: MonitorSecurity<ProcfsDeviceScanner, ProcfsGatewaySource>,
+    reverse_dns: ReverseDnsCache,
     scan: ScanSnapshot,
     scan_rx: Option<Receiver<ScanSnapshot>>,
 }
@@ -34,7 +36,11 @@ impl DataProvider for Services {
     }
 
     fn connections(&mut self) -> Result<ConnectionsSnapshot, AppError> {
-        self.monitor_connections.tick()
+        let mut snapshot = self.monitor_connections.tick()?;
+        for connection in &mut snapshot.connections {
+            connection.remote_hostname = self.reverse_dns.lookup(connection.remote.ip());
+        }
+        Ok(snapshot)
     }
 
     fn devices(&mut self) -> Result<DevicesSnapshot, AppError> {
@@ -94,6 +100,7 @@ pub fn build(config: &Config) -> Services {
         monitor_connections,
         monitor_devices,
         monitor_security,
+        reverse_dns: ReverseDnsCache::new(),
         scan: ScanSnapshot::default(),
         scan_rx: None,
     }

@@ -34,11 +34,15 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .iter()
         .map(|p| {
             let style = if p.risky { t.error() } else { t.download() };
-            ListItem::new(Line::from(vec![
+            let mut spans = vec![
                 Span::styled(format!(" {:>5} ", p.port), style),
                 Span::styled(p.service, t.title()),
                 Span::styled(if p.risky { "  risky" } else { "" }, t.error()),
-            ]))
+            ];
+            if let Some(banner) = &p.banner {
+                spans.push(Span::styled(format!("  · {banner}"), t.muted()));
+            }
+            ListItem::new(Line::from(spans))
         })
         .collect();
 

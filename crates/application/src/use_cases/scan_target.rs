@@ -33,6 +33,7 @@ impl<S: PortScanner> ScanTarget<S> {
                 port,
                 service: service_name(port),
                 risky: is_risky(port),
+                banner: None,
             })
             .collect();
 

@@ -25,7 +25,9 @@ use netsentry_infrastructure::linux::{
     SysfsTrafficSource,
 };
 use netsentry_infrastructure::persistence::JsonKnownDeviceStore;
-use netsentry_infrastructure::scanner::{ServiceWatch, SubnetSweeper, TcpConnectScanner};
+use netsentry_infrastructure::scanner::{
+    ServiceWatch, SubnetSweeper, TcpConnectScanner, http_banner,
+};
 use netsentry_infrastructure::threat::FileThreatList;
 use netsentry_tui::DataProvider;
 
@@ -105,13 +107,18 @@ impl DataProvider for Services {
         };
         let (tx, rx) = mpsc::channel();
         thread::spawn(move || {
-            let result = ScanTarget::new(TcpConnectScanner::new())
+            let mut result = ScanTarget::new(TcpConnectScanner::new())
                 .run(target)
                 .unwrap_or_else(|_| ScanSnapshot {
                     target: Some(target),
                     status: ScanStatus::Done,
                     open: Vec::new(),
                 });
+            for open in &mut result.open {
+                if matches!(open.service, "http" | "dev-http") {
+                    open.banner = http_banner(target, open.port);
+                }
+            }
             let _ = tx.send(result);
         });
         self.scan_rx = Some(rx);

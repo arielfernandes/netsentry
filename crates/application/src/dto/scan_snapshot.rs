@@ -13,6 +13,7 @@ pub struct OpenPort {
     pub port: u16,
     pub service: &'static str,
     pub risky: bool,
+    pub banner: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]

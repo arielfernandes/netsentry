@@ -103,10 +103,12 @@ config/default.toml
 | UDP services included in the listening audit | done | `listening_table::is_service` |
 | Filter connections and processes (`/`) | done | `App::matches_filter` |
 | Per-device online/offline + first-seen tracking | done | `MonitorDevices` history, `DeviceView::online` |
-| GeoIP country + ASN per connection | todo | rootless; needs a MaxMind `.mmdb` (install `geoip-database` or configure a path) |
+| GeoIP country per connection (CC column) | done | `MaxmindGeoLocator`, `ConnectionView::country`; needs the DB-IP `.mmdb` (see note below) |
+| Connection history in SQLite + History tab (7) | done | `ConnectionHistory`, `HistorySnapshot`, `history_table` |
+| TLS certificate inspection on open HTTPS ports | done | `tls_probe::probe_cert`, shown in the scan panel banner |
 | SNI/DNS sniffing, pcap byte accounting | todo | Phase 2/7 (needs CAP_NET_RAW) |
 | mDNS/Bonjour names (complement SSDP) | todo | Phase 3 (rootless, binary DNS parse) |
-| Persistence (SQLite) + history | todo | Phase 4 (device marks already persist as JSON) |
+| Beaconing detection over the SQLite history | todo | analyse `endpoints.hits` + intervals; raise an alert |
 | Firewall actions (block a device/endpoint) | todo | Phase 5 (needs CAP_NET_ADMIN/nftables) |
 | Full visibility + TLS interception | todo | Phase 7, see ADR 0003 |
 
@@ -169,15 +171,16 @@ The rootless, no-new-dependency queue is done (traffic, health, connections +
 reverse DNS, processes, LAN radar with OUI/SSDP/discovery/scan+banner, trust +
 alias persistence, online/offline + first-seen, alert centre incl. ARP/threat/
 new-port/suspicious-dest/new-service, listening audit with TCP+UDP + exposed
-flag, DNS/gateway audit, filter, report export). What remains needs a decision
-or a capability:
+flag, DNS/gateway audit, filter, report export) — plus the no-sudo dependency
+queue (GeoIP, SQLite history, TLS cert inspection). What remains needs a
+capability or a decision.
 
-Needs a dependency or a data file:
-- GeoIP country/ASN per remote IP — needs a `.mmdb` database (install
-  `geoip-database` or point to a path); then a `maxminddb`-backed `ThreatIntel`-
-  style port.
-- SQLite connection history (forensics / beaconing) — adds `rusqlite` + a browse UI.
-- Passive TLS certificate inspection — adds `rustls`.
+GeoIP data file (required for the CC column to populate): the app reads
+`~/.config/netsentry/geoip-country.mmdb` and silently shows no country if it is
+missing. Fetch the free, no-key DB-IP country-lite database (CC-BY licensed):
+`curl -s https://download.db-ip.com/free/dbip-country-lite-$(date +%Y-%m).mmdb.gz
+| gunzip > ~/.config/netsentry/geoip-country.mmdb`. The SQLite history lives at
+`~/.config/netsentry/history.db` and is created on first run.
 
 Needs setcap / sudo (Phase 5/7):
 - pcap sniffer + DNS/SNI extraction (Capture tab) — CAP_NET_RAW.

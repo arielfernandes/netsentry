@@ -20,6 +20,7 @@ pub trait DataProvider {
     fn alerts(&mut self) -> Result<AlertsSnapshot, AppError>;
     fn request_scan(&mut self, target: IpAddr);
     fn scan(&mut self) -> ScanSnapshot;
+    fn request_discovery(&mut self);
 }
 
 pub struct App {
@@ -33,6 +34,7 @@ pub struct App {
     pub selected_device: usize,
     pub last_error: Option<String>,
     pending_scan: Option<IpAddr>,
+    pending_discovery: bool,
     theme_index: usize,
     should_quit: bool,
 }
@@ -50,6 +52,7 @@ impl App {
             selected_device: 0,
             last_error: None,
             pending_scan: None,
+            pending_discovery: false,
             theme_index: Theme::index_of(theme),
             should_quit: false,
         }
@@ -74,6 +77,7 @@ impl App {
                     self.pending_scan = Some(device.ip);
                 }
             }
+            KeyCode::Char('d') if self.view == View::Lan => self.pending_discovery = true,
             KeyCode::Down | KeyCode::Char('j') => self.move_selection(1),
             KeyCode::Up | KeyCode::Char('k') => self.move_selection(-1),
             _ => {}
@@ -92,6 +96,10 @@ impl App {
 
     fn take_pending_scan(&mut self) -> Option<IpAddr> {
         self.pending_scan.take()
+    }
+
+    fn take_pending_discovery(&mut self) -> bool {
+        std::mem::take(&mut self.pending_discovery)
     }
 
     fn refresh(&mut self, provider: &mut impl DataProvider) {
@@ -149,6 +157,9 @@ fn event_loop(
         }
         if let Some(target) = app.take_pending_scan() {
             provider.request_scan(target);
+        }
+        if app.take_pending_discovery() {
+            provider.request_discovery();
         }
         app.scan = provider.scan();
         if last_tick.elapsed() >= tick_rate {

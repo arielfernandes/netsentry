@@ -16,6 +16,8 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     if app.view == View::Lan {
         spans.push(Span::styled(" s ", t.selected()));
         spans.push(Span::styled(" scan  ", t.muted()));
+        spans.push(Span::styled(" d ", t.selected()));
+        spans.push(Span::styled(" discover  ", t.muted()));
     }
     spans.push(Span::styled(" t ", t.selected()));
     spans.push(Span::styled(" theme  ", t.muted()));

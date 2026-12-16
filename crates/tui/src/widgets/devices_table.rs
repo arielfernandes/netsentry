@@ -32,7 +32,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Constraint::Length(8),
     ];
 
-    let label = format!("lan devices ({})  ·  s scan", devices.len());
+    let label = format!("lan devices ({})  ·  s scan · d discover", devices.len());
     let table = Table::new(rows, widths)
         .header(header)
         .row_highlight_style(t.selected())

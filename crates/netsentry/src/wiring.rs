@@ -15,7 +15,7 @@ use netsentry_infrastructure::linux::{
     ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsGatewaySource, ProcfsProcessResolver,
     SysfsTrafficSource,
 };
-use netsentry_infrastructure::scanner::TcpConnectScanner;
+use netsentry_infrastructure::scanner::{SubnetSweeper, TcpConnectScanner};
 use netsentry_tui::DataProvider;
 
 use crate::config::Config;
@@ -79,6 +79,12 @@ impl DataProvider for Services {
             self.scan_rx = None;
         }
         self.scan.clone()
+    }
+
+    fn request_discovery(&mut self) {
+        thread::spawn(|| {
+            let _ = SubnetSweeper::new().sweep();
+        });
     }
 }
 

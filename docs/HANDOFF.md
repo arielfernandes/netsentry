@@ -106,9 +106,10 @@ config/default.toml
 | GeoIP country per connection (CC column) | done | `MaxmindGeoLocator`, `ConnectionView::country`; needs the DB-IP `.mmdb` (see note below) |
 | Connection history in SQLite + History tab (7) | done | `ConnectionHistory`, `HistorySnapshot`, `history_table` |
 | TLS certificate inspection on open HTTPS ports | done | `tls_probe::probe_cert`, shown in the scan panel banner |
-| SNI/DNS sniffing, pcap byte accounting | todo | Phase 2/7 (needs CAP_NET_RAW) |
-| mDNS/Bonjour names (complement SSDP) | todo | Phase 3 (rootless, binary DNS parse) |
-| Beaconing detection over the SQLite history | todo | analyse `endpoints.hits` + intervals; raise an alert |
+| Beaconing detection (regular contact intervals) | done | `contacts` table + `beacon_period`, PATTERN column in History |
+| DNS / mDNS / TLS-SNI sniffer (Capture tab, own host) | done | `AfPacketCapture` (pnet_datalink); needs `cap_net_raw` (graceful off-state otherwise) |
+| mDNS/Bonjour names (complement SSDP) | todo | could reuse the capture mDNS events to name LAN devices |
+| nftables blocking of a device/endpoint | todo | Phase 5 (needs CAP_NET_ADMIN) |
 | Firewall actions (block a device/endpoint) | todo | Phase 5 (needs CAP_NET_ADMIN/nftables) |
 | Full visibility + TLS interception | todo | Phase 7, see ADR 0003 |
 
@@ -182,8 +183,14 @@ missing. Fetch the free, no-key DB-IP country-lite database (CC-BY licensed):
 | gunzip > ~/.config/netsentry/geoip-country.mmdb`. The SQLite history lives at
 `~/.config/netsentry/history.db` and is created on first run.
 
+Capture tab (DNS/mDNS/SNI) is built but dormant until the binary is granted
+`CAP_NET_RAW`: `sudo setcap cap_net_raw+ep ./target/debug/netsentry` (re-run after
+each rebuild; remove with `sudo setcap -r <binary>`). Without it the tab shows an
+off-state hint and the rest of the app is unaffected. On a switched network it
+sees this host's own DNS/SNI plus broadcast/multicast (mDNS, DHCP), not other
+devices' unicast traffic (that needs the router — see memory `router-monitoring`).
+
 Needs setcap / sudo (Phase 5/7):
-- pcap sniffer + DNS/SNI extraction (Capture tab) — CAP_NET_RAW.
 - nftables blocking of a device/endpoint — CAP_NET_ADMIN.
 - TLS interception for the operator's OWN devices only — Phase 7.
 

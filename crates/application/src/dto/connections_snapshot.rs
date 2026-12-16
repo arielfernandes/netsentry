@@ -17,6 +17,7 @@ pub struct ConnectionView {
     pub pid: Option<ProcessId>,
     pub process: Option<String>,
     pub remote_hostname: Option<String>,
+    pub country: Option<String>,
 }
 
 impl ConnectionView {

@@ -18,6 +18,7 @@ use netsentry_domain::device::TrustLevel;
 use netsentry_domain::shared::MacAddress;
 use netsentry_infrastructure::discovery::SsdpDiscovery;
 use netsentry_infrastructure::dns::ReverseDnsCache;
+use netsentry_infrastructure::geoip::MaxmindGeoLocator;
 use netsentry_infrastructure::health::HealthMonitor;
 use netsentry_infrastructure::linux::{
     ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsGatewaySource, ProcfsProcessResolver,
@@ -41,6 +42,7 @@ pub struct Services {
     detect_exposure: DetectExposure<ProcfsConnectionSource, FileThreatList>,
     service_watch: ServiceWatch,
     reverse_dns: ReverseDnsCache,
+    geoip: MaxmindGeoLocator,
     health: HealthMonitor,
     ssdp: SsdpDiscovery,
     marks: DeviceMarks,
@@ -58,6 +60,7 @@ impl DataProvider for Services {
         let mut snapshot = self.monitor_connections.tick()?;
         for connection in &mut snapshot.connections {
             connection.remote_hostname = self.reverse_dns.lookup(connection.remote.ip());
+            connection.country = self.geoip.country(connection.remote.ip());
         }
         Ok(snapshot)
     }
@@ -217,6 +220,7 @@ pub fn build(config: &Config) -> Services {
         detect_exposure,
         service_watch,
         reverse_dns: ReverseDnsCache::new(),
+        geoip: MaxmindGeoLocator::open(&config::state_path("geoip-country.mmdb")),
         health,
         ssdp: SsdpDiscovery::new(),
         marks,

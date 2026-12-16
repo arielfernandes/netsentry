@@ -38,6 +38,7 @@ impl<C: ConnectionSource, R: ProcessResolver> MonitorConnections<C, R> {
                     pid: c.owner,
                     process: process.map(|p| p.name),
                     remote_hostname: c.remote_hostname,
+                    country: None,
                 }
             })
             .collect();

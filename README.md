@@ -61,3 +61,16 @@ NetSentry's active and interception features (Phases 5 and 7) are for **networks
 and devices you own or are authorized to test**. TLS interception works only on
 devices where you install NetSentry's own CA; it does not defeat cert pinning or
 target third parties. See [ADR 0003](docs/adr/0003-traffic-interception.md).
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
+dual licensed as above, without any additional terms or conditions.

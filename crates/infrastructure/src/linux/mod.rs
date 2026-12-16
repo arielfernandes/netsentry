@@ -1,4 +1,4 @@
-mod oui;
+pub mod oui;
 mod procfs_connection_source;
 mod procfs_device_scanner;
 mod procfs_gateway_source;

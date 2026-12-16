@@ -9,6 +9,13 @@ pub struct Config {
     pub general: General,
     pub traffic: Traffic,
     pub ui: Ui,
+    pub devices: Devices,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Devices {
+    pub oui_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

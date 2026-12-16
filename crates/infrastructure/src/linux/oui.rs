@@ -1,4 +1,20 @@
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::OnceLock;
+
 use netsentry_domain::shared::MacAddress;
+
+static SYSTEM: OnceLock<HashMap<u32, String>> = OnceLock::new();
+
+const SYSTEM_PATHS: &[&str] = &[
+    "/usr/share/hwdata/oui.txt",
+    "/usr/share/nmap/nmap-mac-prefixes",
+    "/var/lib/ieee-data/oui.txt",
+];
+
+pub fn init(custom: Option<&Path>) {
+    let _ = SYSTEM.set(load(custom));
+}
 
 pub fn vendor_for(mac: &MacAddress) -> Option<String> {
     if mac.is_locally_administered() {
@@ -6,10 +22,69 @@ pub fn vendor_for(mac: &MacAddress) -> Option<String> {
     }
     let [a, b, c] = mac.oui();
     let prefix = u32::from_be_bytes([0, a, b, c]);
+    if let Some(name) = SYSTEM.get().and_then(|map| map.get(&prefix)) {
+        return Some(name.clone());
+    }
     CATALOG
         .iter()
         .find(|(p, _)| *p == prefix)
         .map(|(_, name)| (*name).to_string())
+}
+
+fn load(custom: Option<&Path>) -> HashMap<u32, String> {
+    if let Some(path) = custom
+        && let Some(map) = load_file(path)
+        && !map.is_empty()
+    {
+        return map;
+    }
+    for path in SYSTEM_PATHS {
+        if let Some(map) = load_file(Path::new(path))
+            && !map.is_empty()
+        {
+            return map;
+        }
+    }
+    HashMap::new()
+}
+
+fn load_file(path: &Path) -> Option<HashMap<u32, String>> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut map = HashMap::new();
+    for line in text.lines() {
+        if let Some((prefix, name)) = parse_line(line) {
+            map.entry(prefix).or_insert(name);
+        }
+    }
+    Some(map)
+}
+
+fn parse_line(line: &str) -> Option<(u32, String)> {
+    if let Some(idx) = line.find("(hex)") {
+        let digits: String = line[..idx]
+            .chars()
+            .filter(|c| c.is_ascii_hexdigit())
+            .collect();
+        let name = line[idx + 5..].trim();
+        if digits.len() == 6 && !name.is_empty() {
+            return Some((u32::from_str_radix(&digits, 16).ok()?, name.to_string()));
+        }
+        return None;
+    }
+    let line = line.trim();
+    if line.is_empty() || line.starts_with('#') {
+        return None;
+    }
+    let (prefix, name) = line.split_once(char::is_whitespace)?;
+    let name = name.trim();
+    if prefix.len() == 6
+        && prefix.chars().all(|c| c.is_ascii_hexdigit())
+        && !name.is_empty()
+        && !name.starts_with('(')
+    {
+        return Some((u32::from_str_radix(prefix, 16).ok()?, name.to_string()));
+    }
+    None
 }
 
 const fn oui(a: u8, b: u8, c: u8) -> u32 {

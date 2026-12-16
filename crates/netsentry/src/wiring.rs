@@ -18,6 +18,7 @@ use netsentry_domain::device::TrustLevel;
 use netsentry_domain::shared::MacAddress;
 use netsentry_infrastructure::dns::ReverseDnsCache;
 use netsentry_infrastructure::health::HealthMonitor;
+use netsentry_infrastructure::linux::oui;
 use netsentry_infrastructure::linux::{
     ProcfsConnectionSource, ProcfsDeviceScanner, ProcfsGatewaySource, ProcfsProcessResolver,
     SysfsTrafficSource,
@@ -123,6 +124,8 @@ impl DataProvider for Services {
 }
 
 pub fn build(config: &Config) -> Services {
+    oui::init(config.devices.oui_path.as_deref().map(std::path::Path::new));
+
     let monitor_traffic =
         MonitorTraffic::new(SysfsTrafficSource::new(), config.general.history_size)
             .ignoring(config.traffic.ignored_interfaces.clone());

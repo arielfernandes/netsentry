@@ -26,7 +26,7 @@ use netsentry_infrastructure::linux::{
 };
 use netsentry_infrastructure::persistence::JsonKnownDeviceStore;
 use netsentry_infrastructure::scanner::{
-    ServiceWatch, SubnetSweeper, TcpConnectScanner, http_banner,
+    ServiceWatch, SubnetSweeper, TcpConnectScanner, service_banner,
 };
 use netsentry_infrastructure::threat::FileThreatList;
 use netsentry_tui::DataProvider;
@@ -115,9 +115,7 @@ impl DataProvider for Services {
                     open: Vec::new(),
                 });
             for open in &mut result.open {
-                if matches!(open.service, "http" | "dev-http") {
-                    open.banner = http_banner(target, open.port);
-                }
+                open.banner = service_banner(target, open.port, open.service);
             }
             let _ = tx.send(result);
         });

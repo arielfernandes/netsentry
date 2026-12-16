@@ -5,6 +5,32 @@ use std::time::Duration;
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 const IO_TIMEOUT: Duration = Duration::from_millis(700);
 
+pub fn service_banner(ip: IpAddr, port: u16, service: &str) -> Option<String> {
+    match service {
+        "http" | "dev-http" => http_banner(ip, port),
+        "ssh" | "ftp" | "smtp" | "smtp-tls" => greeting_banner(ip, port),
+        _ => None,
+    }
+}
+
+fn greeting_banner(ip: IpAddr, port: u16) -> Option<String> {
+    let addr = SocketAddr::new(ip, port);
+    let mut stream = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT).ok()?;
+    stream.set_read_timeout(Some(IO_TIMEOUT)).ok()?;
+    let mut buffer = [0u8; 512];
+    let read = stream.read(&mut buffer).ok()?;
+    if read == 0 {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&buffer[..read]);
+    let line = text.lines().next()?.trim();
+    if line.is_empty() {
+        None
+    } else {
+        Some(truncate(line))
+    }
+}
+
 pub fn http_banner(ip: IpAddr, port: u16) -> Option<String> {
     let addr = SocketAddr::new(ip, port);
     let mut stream = TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT).ok()?;

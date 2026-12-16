@@ -1,3 +1,5 @@
+use std::net::IpAddr;
+
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::widgets::{Cell, Row, Table};
@@ -6,6 +8,13 @@ use netsentry_domain::connection::ConnectionState;
 
 use crate::app::App;
 use crate::widgets::panel;
+
+fn is_exposed(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => !v4.is_loopback(),
+        IpAddr::V6(v6) => !v6.is_loopback(),
+    }
+}
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let t = app.theme();
@@ -16,19 +25,23 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .filter(|c| c.state == ConnectionState::Listen)
         .collect();
 
-    let header = Row::new(["PROTO", "LOCAL", "PROCESS"]).style(t.title());
+    let header = Row::new(["PROTO", "LOCAL", "SCOPE", "PROCESS"]).style(t.title());
     let rows = listening.iter().map(|c| {
+        let exposed = is_exposed(c.local.ip());
+        let scope = if exposed { "exposed" } else { "local" };
         Row::new([
             Cell::from(c.protocol.to_string()),
             Cell::from(c.local.to_string()),
+            Cell::from(scope),
             Cell::from(c.process_label()),
         ])
-        .style(t.upload())
+        .style(if exposed { t.error() } else { t.muted() })
     });
 
     let widths = [
         Constraint::Length(6),
-        Constraint::Percentage(45),
+        Constraint::Percentage(40),
+        Constraint::Length(8),
         Constraint::Fill(1),
     ];
 

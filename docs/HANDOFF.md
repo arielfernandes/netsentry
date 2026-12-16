@@ -200,7 +200,14 @@ multicast (mDNS, DHCP) — verified live: forward DNS for browsed domains and
 traffic (that needs the router — see memory `router-monitoring`).
 
 Needs setcap / sudo (Phase 5/7):
-- nftables blocking of a device/endpoint — CAP_NET_ADMIN.
+- nftables blocking — CAP_NET_ADMIN (works in docker with --cap-add NET_ADMIN,
+  no host sudo). IMPORTANT and deferred by the user ("depois vemos"): on this host
+  nftables can only filter the HOST's own traffic (output/input) because the host
+  is not the gateway, so it CANNOT cut a tenant device off the internet — only
+  self-protect (block the host from a malicious endpoint). Cutting tenant devices
+  needs the inline/gateway box (see `router-monitoring`); the same `Firewall` port
+  then extends to the forward chain. ARP-spoof cutoff (netcut-style) is explicitly
+  OUT OF SCOPE: it is the attack NetSentry detects, and hostile on a shared net.
 - TLS interception for the operator's OWN devices only — Phase 7.
 
 Router / tenant-traffic visibility (deferred — see memory `router-monitoring`):

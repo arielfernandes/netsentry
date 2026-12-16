@@ -25,7 +25,7 @@ use netsentry_infrastructure::linux::{
     SysfsTrafficSource,
 };
 use netsentry_infrastructure::persistence::JsonKnownDeviceStore;
-use netsentry_infrastructure::scanner::{SubnetSweeper, TcpConnectScanner};
+use netsentry_infrastructure::scanner::{ServiceWatch, SubnetSweeper, TcpConnectScanner};
 use netsentry_infrastructure::threat::FileThreatList;
 use netsentry_tui::DataProvider;
 
@@ -37,6 +37,7 @@ pub struct Services {
     monitor_devices: MonitorDevices<ProcfsDeviceScanner>,
     monitor_security: MonitorSecurity<ProcfsDeviceScanner, ProcfsGatewaySource>,
     detect_exposure: DetectExposure<ProcfsConnectionSource, FileThreatList>,
+    service_watch: ServiceWatch,
     reverse_dns: ReverseDnsCache,
     health: HealthMonitor,
     ssdp: SsdpDiscovery,
@@ -85,6 +86,7 @@ impl DataProvider for Services {
         let mut snapshot = self.monitor_security.tick()?;
         let exposure = self.detect_exposure.tick()?;
         snapshot.alerts.extend(exposure.alerts);
+        snapshot.alerts.extend(self.service_watch.alerts());
         snapshot
             .alerts
             .sort_by_key(|a| std::cmp::Reverse(a.severity));
@@ -176,6 +178,8 @@ pub fn build(config: &Config) -> Services {
     let blocklist = FileThreatList::load(&config::state_path("blocklist.txt"), "blocklist");
     let detect_exposure = DetectExposure::new(ProcfsConnectionSource::new(), blocklist);
 
+    let service_watch = ServiceWatch::new();
+
     let health = HealthMonitor::new(health_targets());
 
     Services {
@@ -184,6 +188,7 @@ pub fn build(config: &Config) -> Services {
         monitor_devices,
         monitor_security,
         detect_exposure,
+        service_watch,
         reverse_dns: ReverseDnsCache::new(),
         health,
         ssdp: SsdpDiscovery::new(),

@@ -15,6 +15,8 @@ netsentry-application.workspace = true
 netsentry-infrastructure.workspace = true
 netsentry-tui.workspace = true
 anyhow.workspace = true
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
 
 [lints]
 workspace = true

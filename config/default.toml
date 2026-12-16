@@ -17,4 +17,4 @@ city_db = "data/geoip/GeoLite2-City.mmdb"
 asn_db = "data/geoip/GeoLite2-ASN.mmdb"
 
 [ui]
-theme = "default"
+theme = "btop"

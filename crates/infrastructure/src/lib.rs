@@ -6,3 +6,4 @@ pub mod health;
 pub mod linux;
 pub mod persistence;
 pub mod scanner;
+pub mod threat;

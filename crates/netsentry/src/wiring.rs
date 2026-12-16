@@ -25,6 +25,7 @@ use netsentry_infrastructure::linux::{
 };
 use netsentry_infrastructure::persistence::JsonKnownDeviceStore;
 use netsentry_infrastructure::scanner::{SubnetSweeper, TcpConnectScanner};
+use netsentry_infrastructure::threat::FileThreatList;
 use netsentry_tui::DataProvider;
 
 use crate::config::{self, Config};
@@ -34,7 +35,7 @@ pub struct Services {
     monitor_connections: MonitorConnections<ProcfsConnectionSource, ProcfsProcessResolver>,
     monitor_devices: MonitorDevices<ProcfsDeviceScanner>,
     monitor_security: MonitorSecurity<ProcfsDeviceScanner, ProcfsGatewaySource>,
-    detect_exposure: DetectExposure<ProcfsConnectionSource>,
+    detect_exposure: DetectExposure<ProcfsConnectionSource, FileThreatList>,
     reverse_dns: ReverseDnsCache,
     health: HealthMonitor,
     marks: DeviceMarks,
@@ -152,7 +153,8 @@ pub fn build(config: &Config) -> Services {
     let monitor_security =
         MonitorSecurity::new(ProcfsDeviceScanner::new(), ProcfsGatewaySource::new());
 
-    let detect_exposure = DetectExposure::new(ProcfsConnectionSource::new());
+    let blocklist = FileThreatList::load(&config::state_path("blocklist.txt"), "blocklist");
+    let detect_exposure = DetectExposure::new(ProcfsConnectionSource::new(), blocklist);
 
     let health = HealthMonitor::new(health_targets());
 

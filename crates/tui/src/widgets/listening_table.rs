@@ -4,10 +4,18 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Rect};
 use ratatui::widgets::{Cell, Row, Table};
 
-use netsentry_domain::connection::ConnectionState;
+use netsentry_application::dto::ConnectionView;
+use netsentry_domain::connection::{ConnectionState, Protocol};
 
 use crate::app::App;
 use crate::widgets::panel;
+
+fn is_service(c: &ConnectionView) -> bool {
+    c.state == ConnectionState::Listen
+        || (c.protocol == Protocol::Udp
+            && c.state == ConnectionState::Stateless
+            && c.remote.port() == 0)
+}
 
 fn is_exposed(ip: IpAddr) -> bool {
     match ip {
@@ -22,7 +30,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         .connections
         .connections
         .iter()
-        .filter(|c| c.state == ConnectionState::Listen)
+        .filter(|c| is_service(c))
         .collect();
 
     let header = Row::new(["PROTO", "LOCAL", "SCOPE", "PROCESS"]).style(t.title());

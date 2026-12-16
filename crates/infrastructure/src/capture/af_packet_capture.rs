@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Instant;
@@ -9,11 +9,13 @@ use pnet_datalink::{Channel, Config, NetworkInterface};
 
 const MAX_EVENTS: usize = 500;
 const SNAPSHOT_LIMIT: usize = 200;
+const MAX_NAMES: usize = 500;
 
 struct State {
     available: bool,
     reason: Option<String>,
     events: HashMap<(String, String, String), (u64, Instant)>,
+    names: HashMap<IpAddr, String>,
 }
 
 pub struct AfPacketCapture {
@@ -26,6 +28,7 @@ impl AfPacketCapture {
             available: false,
             reason: None,
             events: HashMap::new(),
+            names: HashMap::new(),
         }));
         let worker = Arc::clone(&state);
         thread::spawn(move || run(worker));
@@ -58,6 +61,13 @@ impl AfPacketCapture {
             reason: state.reason.clone(),
             events: events.into_iter().map(|(e, _)| e).collect(),
         }
+    }
+
+    pub fn names(&self) -> HashMap<IpAddr, String> {
+        self.state
+            .lock()
+            .map(|s| s.names.clone())
+            .unwrap_or_default()
     }
 }
 
@@ -108,6 +118,18 @@ fn capture_loop(state: Arc<Mutex<State>>, mut rx: Box<dyn pnet_datalink::DataLin
         {
             record(&state, source, kind, host);
         }
+        for (ip, name) in parse_frame_names(frame) {
+            record_name(&state, ip, name);
+        }
+    }
+}
+
+fn record_name(state: &Arc<Mutex<State>>, ip: IpAddr, name: String) {
+    if let Ok(mut s) = state.lock() {
+        if !s.names.contains_key(&ip) && s.names.len() >= MAX_NAMES {
+            return;
+        }
+        s.names.insert(ip, name);
     }
 }
 
@@ -265,6 +287,126 @@ fn parse_sni_extension(body: &[u8]) -> Option<String> {
     Some(String::from_utf8_lossy(name).to_string())
 }
 
+fn parse_frame_names(frame: &[u8]) -> Vec<(IpAddr, String)> {
+    mdns_message(frame)
+        .map(extract_mdns_names)
+        .unwrap_or_default()
+}
+
+fn mdns_message(frame: &[u8]) -> Option<&[u8]> {
+    let ethertype = u16::from_be_bytes([*frame.get(12)?, *frame.get(13)?]);
+    let data = frame.get(14..)?;
+    let version = data.first()? >> 4;
+    let l4 = match (version, ethertype) {
+        (4, 0x0800) => {
+            let ihl = (data[0] & 0x0f) as usize * 4;
+            if *data.get(9)? != 17 {
+                return None;
+            }
+            data.get(ihl..)?
+        }
+        (6, 0x86DD) => {
+            if *data.get(6)? != 17 {
+                return None;
+            }
+            data.get(40..)?
+        }
+        _ => return None,
+    };
+    let src_port = u16::from_be_bytes([*l4.first()?, *l4.get(1)?]);
+    let dst_port = u16::from_be_bytes([*l4.get(2)?, *l4.get(3)?]);
+    if src_port != 5353 && dst_port != 5353 {
+        return None;
+    }
+    l4.get(8..)
+}
+
+fn extract_mdns_names(msg: &[u8]) -> Vec<(IpAddr, String)> {
+    try_extract_mdns_names(msg).unwrap_or_default()
+}
+
+fn try_extract_mdns_names(msg: &[u8]) -> Option<Vec<(IpAddr, String)>> {
+    let qdcount = u16::from_be_bytes([*msg.get(4)?, *msg.get(5)?]) as usize;
+    let ancount = u16::from_be_bytes([*msg.get(6)?, *msg.get(7)?]) as usize;
+    let nscount = u16::from_be_bytes([*msg.get(8)?, *msg.get(9)?]) as usize;
+    let arcount = u16::from_be_bytes([*msg.get(10)?, *msg.get(11)?]) as usize;
+    let records = ancount + nscount + arcount;
+    let mut off = 12;
+    for _ in 0..qdcount {
+        let (_, next) = read_name(msg, off)?;
+        off = next + 4;
+    }
+    let mut out = Vec::new();
+    for _ in 0..records {
+        let (name, next) = read_name(msg, off)?;
+        let rtype = u16::from_be_bytes([*msg.get(next)?, *msg.get(next + 1)?]);
+        let rdlen = u16::from_be_bytes([*msg.get(next + 8)?, *msg.get(next + 9)?]) as usize;
+        let rdata = msg.get(next + 10..next + 10 + rdlen)?;
+        off = next + 10 + rdlen;
+        let Some(host) = device_host(&name) else {
+            continue;
+        };
+        match rtype {
+            1 if rdlen == 4 => {
+                out.push((
+                    IpAddr::V4(Ipv4Addr::new(rdata[0], rdata[1], rdata[2], rdata[3])),
+                    host,
+                ));
+            }
+            28 if rdlen == 16 => {
+                let raw: [u8; 16] = rdata.try_into().ok()?;
+                out.push((IpAddr::V6(Ipv6Addr::from(raw)), host));
+            }
+            _ => {}
+        }
+    }
+    Some(out)
+}
+
+fn device_host(name: &str) -> Option<String> {
+    let trimmed = name.strip_suffix(".local").unwrap_or(name);
+    if trimmed.is_empty() || trimmed.starts_with('_') || trimmed.contains("._") {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
+fn read_name(msg: &[u8], start: usize) -> Option<(String, usize)> {
+    let mut labels = Vec::new();
+    let mut off = start;
+    let mut next = start;
+    let mut jumped = false;
+    let mut guard = 0;
+    loop {
+        guard += 1;
+        if guard > 128 {
+            return None;
+        }
+        let len = *msg.get(off)? as usize;
+        if len == 0 {
+            off += 1;
+            if !jumped {
+                next = off;
+            }
+            break;
+        }
+        if len & 0xC0 == 0xC0 {
+            let ptr = ((len & 0x3F) << 8) | *msg.get(off + 1)? as usize;
+            if !jumped {
+                next = off + 2;
+            }
+            jumped = true;
+            off = ptr;
+            continue;
+        }
+        off += 1;
+        let label = msg.get(off..off + len)?;
+        labels.push(String::from_utf8_lossy(label).to_string());
+        off += len;
+    }
+    Some((labels.join("."), next))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -280,6 +422,34 @@ mod tests {
         }
         dns.push(0);
         assert_eq!(parse_dns_question(&dns).as_deref(), Some("example.com"));
+    }
+
+    #[test]
+    fn extracts_device_name_from_mdns_a_record() {
+        let mut msg = vec![
+            0x00, 0x00, 0x84, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
+        ];
+        for label in ["Living-TV", "local"] {
+            msg.push(label.len() as u8);
+            msg.extend_from_slice(label.as_bytes());
+        }
+        msg.push(0);
+        msg.extend_from_slice(&[0x00, 0x01, 0x80, 0x01, 0x00, 0x00, 0x00, 0x78]);
+        msg.extend_from_slice(&[0x00, 0x04, 192, 168, 0, 42]);
+
+        let names = extract_mdns_names(&msg);
+        assert_eq!(names.len(), 1);
+        assert_eq!(names[0].0, "192.168.0.42".parse::<IpAddr>().unwrap());
+        assert_eq!(names[0].1, "Living-TV");
+    }
+
+    #[test]
+    fn mdns_service_names_are_ignored() {
+        assert_eq!(device_host("_googlecast._tcp.local"), None);
+        assert_eq!(
+            device_host("Office-Printer.local").as_deref(),
+            Some("Office-Printer")
+        );
     }
 
     #[test]

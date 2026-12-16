@@ -108,8 +108,8 @@ config/default.toml
 | TLS certificate inspection on open HTTPS ports | done | `tls_probe::probe_cert`, shown in the scan panel banner |
 | Beaconing detection (regular contact intervals) | done | `contacts` table + `beacon_period`, PATTERN column in History |
 | DNS / mDNS / TLS-SNI sniffer (Capture tab, own host) | done | `AfPacketCapture` (pnet_datalink); needs `cap_net_raw` (graceful off-state otherwise) |
-| mDNS/Bonjour names (complement SSDP) | todo | could reuse the capture mDNS events to name LAN devices |
-| nftables blocking of a device/endpoint | todo | Phase 5 (needs CAP_NET_ADMIN) |
+| mDNS device names on the LAN radar | done | `AfPacketCapture::names` (A/AAAA records), overlaid in `wiring::devices` after SSDP |
+| nftables blocking of a device/endpoint | todo | Phase 5 (needs CAP_NET_ADMIN; works in docker with --cap-add NET_ADMIN) |
 | Firewall actions (block a device/endpoint) | todo | Phase 5 (needs CAP_NET_ADMIN/nftables) |
 | Full visibility + TLS interception | todo | Phase 7, see ADR 0003 |
 

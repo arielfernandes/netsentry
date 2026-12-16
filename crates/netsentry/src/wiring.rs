@@ -114,8 +114,9 @@ impl DataProvider for Services {
 
     fn devices(&mut self) -> Result<DevicesSnapshot, AppError> {
         let mut snapshot = self.monitor_devices.tick()?;
-        let names = self.ssdp.names();
-        if !names.is_empty() {
+        let ssdp_names = self.ssdp.names();
+        let mdns_names = self.capture.names();
+        if !ssdp_names.is_empty() || !mdns_names.is_empty() {
             let marks = self
                 .marks
                 .lock()
@@ -126,7 +127,13 @@ impl DataProvider for Services {
                     .get(&view.mac)
                     .and_then(|mark| mark.alias.as_ref())
                     .is_some();
-                if !has_alias && let Some(name) = names.get(&view.ip) {
+                if has_alias {
+                    continue;
+                }
+                if let Some(name) = ssdp_names
+                    .get(&view.ip)
+                    .or_else(|| mdns_names.get(&view.ip))
+                {
                     view.name = name.clone();
                 }
             }

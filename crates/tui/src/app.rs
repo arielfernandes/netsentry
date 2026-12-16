@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 use chrono::Local;
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, NetInfo, ScanSnapshot,
-    TrafficSnapshot,
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, HistorySnapshot, NetInfo,
+    ScanSnapshot, TrafficSnapshot,
 };
 use netsentry_domain::connection::ConnectionState;
 use netsentry_domain::device::TrustLevel;
@@ -25,6 +25,7 @@ pub trait DataProvider {
     fn alerts(&mut self) -> Result<AlertsSnapshot, AppError>;
     fn health(&mut self) -> HealthSnapshot;
     fn net_info(&mut self) -> NetInfo;
+    fn history(&mut self) -> HistorySnapshot;
     fn request_scan(&mut self, target: IpAddr);
     fn scan(&mut self) -> ScanSnapshot;
     fn request_discovery(&mut self);
@@ -41,6 +42,7 @@ pub struct App {
     pub alerts: AlertsSnapshot,
     pub health: HealthSnapshot,
     pub net_info: NetInfo,
+    pub history: HistorySnapshot,
     pub scan: ScanSnapshot,
     pub view: View,
     pub selected_interface: usize,
@@ -69,6 +71,7 @@ impl App {
             alerts: AlertsSnapshot::default(),
             health: HealthSnapshot::default(),
             net_info: NetInfo::default(),
+            history: HistorySnapshot::default(),
             scan: ScanSnapshot::default(),
             view: View::Overview,
             selected_interface: 0,
@@ -103,7 +106,12 @@ impl App {
             return;
         }
         match code {
-            KeyCode::Char('/') if matches!(self.view, View::Connections | View::Processes) => {
+            KeyCode::Char('/')
+                if matches!(
+                    self.view,
+                    View::Connections | View::Processes | View::History
+                ) =>
+            {
                 self.filtering = true;
             }
             KeyCode::Char('a') if self.view == View::Lan => self.start_alias_edit(),
@@ -309,6 +317,7 @@ impl App {
         }
         self.health = provider.health();
         self.net_info = provider.net_info();
+        self.history = provider.history();
     }
 }
 

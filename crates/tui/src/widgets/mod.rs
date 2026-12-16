@@ -4,6 +4,7 @@ pub mod devices_table;
 pub mod footer;
 pub mod header;
 pub mod health_panel;
+pub mod history_table;
 pub mod interfaces_table;
 pub mod listening_table;
 pub mod netinfo_panel;

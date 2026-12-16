@@ -31,7 +31,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     }
 
     let mut spans = vec![
-        Span::styled(" 1-6 ", t.selected()),
+        Span::styled(" 1-7 ", t.selected()),
         Span::styled(" views  ", t.muted()),
         Span::styled(" ↑/↓ ", t.selected()),
         Span::styled(" select  ", t.muted()),
@@ -46,7 +46,10 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         spans.push(Span::styled(" a ", t.selected()));
         spans.push(Span::styled(" alias  ", t.muted()));
     }
-    if matches!(app.view, View::Connections | View::Processes) {
+    if matches!(
+        app.view,
+        View::Connections | View::Processes | View::History
+    ) {
         spans.push(Span::styled(" / ", t.selected()));
         let label = if app.filter.is_empty() {
             " filter  ".to_string()

@@ -6,14 +6,15 @@ use std::time::Instant;
 
 use netsentry_application::AppError;
 use netsentry_application::dto::{
-    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, NetInfo, ScanSnapshot,
-    ScanStatus, TrafficSnapshot,
+    AlertsSnapshot, ConnectionsSnapshot, DevicesSnapshot, HealthSnapshot, HistorySnapshot, NetInfo,
+    ScanSnapshot, ScanStatus, TrafficSnapshot,
 };
 use netsentry_application::marks::DeviceMarks;
 use netsentry_application::ports::GatewaySource;
 use netsentry_application::use_cases::{
     DetectExposure, MonitorConnections, MonitorDevices, MonitorSecurity, MonitorTraffic, ScanTarget,
 };
+use netsentry_domain::connection::ConnectionState;
 use netsentry_domain::device::TrustLevel;
 use netsentry_domain::shared::MacAddress;
 use netsentry_infrastructure::discovery::SsdpDiscovery;
@@ -25,7 +26,9 @@ use netsentry_infrastructure::linux::{
     SysfsTrafficSource,
 };
 use netsentry_infrastructure::linux::{oui, read_resolvers};
-use netsentry_infrastructure::persistence::JsonKnownDeviceStore;
+use netsentry_infrastructure::persistence::{
+    ConnectionHistory, ConnectionRecord, JsonKnownDeviceStore,
+};
 use netsentry_infrastructure::scanner::{
     ServiceWatch, SubnetSweeper, TcpConnectScanner, service_banner,
 };
@@ -33,6 +36,8 @@ use netsentry_infrastructure::threat::FileThreatList;
 use netsentry_tui::DataProvider;
 
 use crate::config::{self, Config};
+
+const HISTORY_LIMIT: u32 = 300;
 
 pub struct Services {
     monitor_traffic: MonitorTraffic<SysfsTrafficSource>,
@@ -47,6 +52,7 @@ pub struct Services {
     ssdp: SsdpDiscovery,
     marks: DeviceMarks,
     device_store: JsonKnownDeviceStore,
+    history: ConnectionHistory,
     scan: ScanSnapshot,
     scan_rx: Option<Receiver<ScanSnapshot>>,
 }
@@ -58,10 +64,26 @@ impl DataProvider for Services {
 
     fn connections(&mut self) -> Result<ConnectionsSnapshot, AppError> {
         let mut snapshot = self.monitor_connections.tick()?;
+        let mut records = Vec::new();
         for connection in &mut snapshot.connections {
             connection.remote_hostname = self.reverse_dns.lookup(connection.remote.ip());
             connection.country = self.geoip.country(connection.remote.ip());
+            if connection.state == ConnectionState::Established
+                && !connection.remote.ip().is_loopback()
+                && !connection.remote.ip().is_unspecified()
+            {
+                records.push(ConnectionRecord {
+                    process: connection
+                        .process
+                        .clone()
+                        .unwrap_or_else(|| "unknown".to_string()),
+                    remote_ip: connection.remote.ip().to_string(),
+                    remote_port: connection.remote.port(),
+                    country: connection.country.clone(),
+                });
+            }
         }
+        self.history.record(&records);
         Ok(snapshot)
     }
 
@@ -107,6 +129,10 @@ impl DataProvider for Services {
             gateway: ProcfsGatewaySource::new().default_gateway().ok().flatten(),
             resolvers: read_resolvers(),
         }
+    }
+
+    fn history(&mut self) -> HistorySnapshot {
+        self.history.snapshot(HISTORY_LIMIT)
     }
 
     fn request_scan(&mut self, target: IpAddr) {
@@ -225,6 +251,7 @@ pub fn build(config: &Config) -> Services {
         ssdp: SsdpDiscovery::new(),
         marks,
         device_store,
+        history: ConnectionHistory::open(&config::state_path("history.db")),
         scan: ScanSnapshot::default(),
         scan_rx: None,
     }

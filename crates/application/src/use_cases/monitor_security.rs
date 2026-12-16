@@ -16,6 +16,7 @@ pub struct MonitorSecurity<D: DeviceScanner, G: GatewaySource> {
     gateway: G,
     known_macs: HashSet<MacAddress>,
     gateway_mac: Option<MacAddress>,
+    bindings: HashMap<IpAddr, MacAddress>,
     baseline_done: bool,
     absorb_ticks: u8,
     alerts: Vec<Alert>,
@@ -29,6 +30,7 @@ impl<D: DeviceScanner, G: GatewaySource> MonitorSecurity<D, G> {
             gateway,
             known_macs: HashSet::new(),
             gateway_mac: None,
+            bindings: HashMap::new(),
             baseline_done: false,
             absorb_ticks: 0,
             alerts: Vec::new(),
@@ -56,10 +58,12 @@ impl<D: DeviceScanner, G: GatewaySource> MonitorSecurity<D, G> {
                 self.check_new_devices(&devices, gateway_ip);
             }
             self.check_arp_spoofing(gateway_ip, &by_ip);
+            self.check_mac_changes(&devices, gateway_ip);
         }
 
         for device in &devices {
             self.known_macs.insert(device.mac);
+            self.bindings.insert(device.ip, device.mac);
         }
         if let Some(ip) = gateway_ip
             && let Some(mac) = by_ip.get(&ip)
@@ -87,7 +91,10 @@ impl<D: DeviceScanner, G: GatewaySource> MonitorSecurity<D, G> {
         gateway_ip: Option<IpAddr>,
     ) {
         for device in devices {
-            if self.known_macs.contains(&device.mac) || Some(device.ip) == gateway_ip {
+            if self.known_macs.contains(&device.mac)
+                || Some(device.ip) == gateway_ip
+                || self.bindings.contains_key(&device.ip)
+            {
                 continue;
             }
             self.raise(
@@ -102,6 +109,35 @@ impl<D: DeviceScanner, G: GatewaySource> MonitorSecurity<D, G> {
                     acknowledged: false,
                 },
             );
+        }
+    }
+
+    fn check_mac_changes(
+        &mut self,
+        devices: &[netsentry_domain::device::Device],
+        gateway_ip: Option<IpAddr>,
+    ) {
+        for device in devices {
+            if Some(device.ip) == gateway_ip {
+                continue;
+            }
+            if let Some(previous) = self.bindings.get(&device.ip).copied()
+                && previous != device.mac
+            {
+                self.raise(
+                    format!("mac-change:{}:{}", device.ip, device.mac),
+                    Alert {
+                        kind: AlertKind::MacChanged {
+                            ip: device.ip,
+                            previous,
+                            current: device.mac,
+                        },
+                        severity: Severity::Medium,
+                        raised_at: SystemTime::now(),
+                        acknowledged: false,
+                    },
+                );
+            }
         }
     }
 
@@ -158,6 +194,14 @@ fn describe(alert: &Alert) -> AlertView {
         } => (
             "ARP spoofing".to_string(),
             format!("{ip}: gateway MAC {expected} -> {observed}"),
+        ),
+        AlertKind::MacChanged {
+            ip,
+            previous,
+            current,
+        } => (
+            "mac changed".to_string(),
+            format!("{ip}: {previous} -> {current}"),
         ),
         AlertKind::PortScan {
             source,
@@ -254,6 +298,27 @@ mod tests {
         assert_eq!(second.alerts.len(), 1);
         assert_eq!(second.alerts[0].title, "new device");
         assert_eq!(third.alerts.len(), 1);
+    }
+
+    #[test]
+    fn raises_mac_changed_for_non_gateway_host() {
+        let scanner = FakeScanner(RefCell::new(vec![
+            vec![
+                device("192.168.0.1", "aa:aa:aa:aa:aa:aa"),
+                device("192.168.0.50", "cc:cc:cc:cc:cc:cc"),
+            ],
+            vec![
+                device("192.168.0.1", "aa:aa:aa:aa:aa:aa"),
+                device("192.168.0.50", "dd:dd:dd:dd:dd:dd"),
+            ],
+        ]));
+        let mut uc = MonitorSecurity::new(scanner, FixedGateway(gw()));
+
+        uc.tick().unwrap();
+        let second = uc.tick().unwrap();
+
+        assert_eq!(second.alerts.len(), 1);
+        assert_eq!(second.alerts[0].title, "mac changed");
     }
 
     #[test]

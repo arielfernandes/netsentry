@@ -23,6 +23,11 @@ pub enum AlertKind {
         expected: MacAddress,
         observed: MacAddress,
     },
+    MacChanged {
+        ip: IpAddr,
+        previous: MacAddress,
+        current: MacAddress,
+    },
     PortScan {
         source: IpAddr,
         ports_probed: usize,

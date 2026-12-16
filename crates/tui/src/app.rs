@@ -2,35 +2,49 @@ use std::io;
 use std::time::{Duration, Instant};
 
 use netsentry_application::AppError;
-use netsentry_application::dto::TrafficSnapshot;
+use netsentry_application::dto::{ConnectionsSnapshot, DevicesSnapshot, TrafficSnapshot};
 use ratatui::DefaultTerminal;
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 
 use crate::layout;
+use crate::theme::Theme;
 
 pub trait DataProvider {
     fn traffic(&mut self, now: Instant) -> Result<TrafficSnapshot, AppError>;
+    fn connections(&mut self) -> Result<ConnectionsSnapshot, AppError>;
+    fn devices(&mut self) -> Result<DevicesSnapshot, AppError>;
 }
 
 pub struct App {
     pub traffic: TrafficSnapshot,
+    pub connections: ConnectionsSnapshot,
+    pub devices: DevicesSnapshot,
     pub selected_interface: usize,
     pub last_error: Option<String>,
+    theme_index: usize,
     should_quit: bool,
 }
 
 impl App {
-    fn new() -> Self {
+    fn new(theme: &str) -> Self {
         Self {
             traffic: TrafficSnapshot::default(),
+            connections: ConnectionsSnapshot::default(),
+            devices: DevicesSnapshot::default(),
             selected_interface: 0,
             last_error: None,
+            theme_index: Theme::index_of(theme),
             should_quit: false,
         }
     }
 
+    pub fn theme(&self) -> &Theme {
+        &Theme::ALL[self.theme_index]
+    }
+
     fn on_key(&mut self, code: KeyCode, modifiers: KeyModifiers) {
         match code {
+            KeyCode::Char('t') => self.theme_index = (self.theme_index + 1) % Theme::ALL.len(),
             KeyCode::Char('q') | KeyCode::Esc => self.should_quit = true,
             KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
                 self.should_quit = true
@@ -47,19 +61,25 @@ impl App {
     }
 
     fn refresh(&mut self, provider: &mut impl DataProvider) {
+        self.last_error = None;
         match provider.traffic(Instant::now()) {
-            Ok(snapshot) => {
-                self.traffic = snapshot;
-                self.last_error = None;
-            }
+            Ok(snapshot) => self.traffic = snapshot,
+            Err(e) => self.last_error = Some(e.to_string()),
+        }
+        match provider.connections() {
+            Ok(snapshot) => self.connections = snapshot,
+            Err(e) => self.last_error = Some(e.to_string()),
+        }
+        match provider.devices() {
+            Ok(snapshot) => self.devices = snapshot,
             Err(e) => self.last_error = Some(e.to_string()),
         }
     }
 }
 
-pub fn run(provider: impl DataProvider, tick_rate: Duration) -> io::Result<()> {
+pub fn run(provider: impl DataProvider, tick_rate: Duration, theme: &str) -> io::Result<()> {
     let mut terminal = ratatui::init();
-    let result = event_loop(&mut terminal, provider, tick_rate);
+    let result = event_loop(&mut terminal, provider, tick_rate, theme);
     ratatui::restore();
     result
 }
@@ -68,8 +88,9 @@ fn event_loop(
     terminal: &mut DefaultTerminal,
     mut provider: impl DataProvider,
     tick_rate: Duration,
+    theme: &str,
 ) -> io::Result<()> {
-    let mut app = App::new();
+    let mut app = App::new(theme);
     app.refresh(&mut provider);
     let mut last_tick = Instant::now();
 

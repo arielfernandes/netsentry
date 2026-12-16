@@ -1,3 +1,9 @@
+mod procfs_connection_source;
+mod procfs_device_scanner;
+mod procfs_process_resolver;
 mod sysfs_traffic_source;
 
+pub use procfs_connection_source::ProcfsConnectionSource;
+pub use procfs_device_scanner::ProcfsDeviceScanner;
+pub use procfs_process_resolver::ProcfsProcessResolver;
 pub use sysfs_traffic_source::SysfsTrafficSource;

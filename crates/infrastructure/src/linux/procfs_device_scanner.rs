@@ -9,6 +9,8 @@ use netsentry_application::ports::DeviceScanner;
 use netsentry_domain::device::{Device, TrustLevel};
 use netsentry_domain::shared::MacAddress;
 
+use super::oui;
+
 pub struct ProcfsDeviceScanner {
     arp_path: String,
 }
@@ -64,7 +66,7 @@ fn parse_arp_line(line: &str, now: SystemTime) -> Option<Device> {
         mac,
         ip,
         hostname: None,
-        vendor: None,
+        vendor: oui::vendor_for(&mac),
         alias: None,
         trust: TrustLevel::Unknown,
         first_seen: now,

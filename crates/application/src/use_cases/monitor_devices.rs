@@ -9,6 +9,7 @@ use crate::ports::DeviceScanner;
 pub struct MonitorDevices<S: DeviceScanner> {
     scanner: S,
     known: HashSet<MacAddress>,
+    baseline_done: bool,
 }
 
 impl<S: DeviceScanner> MonitorDevices<S> {
@@ -16,6 +17,7 @@ impl<S: DeviceScanner> MonitorDevices<S> {
         Self {
             scanner,
             known: HashSet::new(),
+            baseline_done: false,
         }
     }
 
@@ -25,7 +27,7 @@ impl<S: DeviceScanner> MonitorDevices<S> {
         let mut views: Vec<DeviceView> = devices
             .into_iter()
             .map(|d| {
-                let is_new = !self.known.contains(&d.mac);
+                let is_new = self.baseline_done && !self.known.contains(&d.mac);
                 DeviceView {
                     name: d.display_name().to_string(),
                     mac: d.mac,
@@ -40,6 +42,7 @@ impl<S: DeviceScanner> MonitorDevices<S> {
         for view in &views {
             self.known.insert(view.mac);
         }
+        self.baseline_done = true;
 
         views.sort_by_key(|d| d.ip);
         Ok(DevicesSnapshot { devices: views })
@@ -88,7 +91,7 @@ mod tests {
         let mut uc = MonitorDevices::new(scanner);
 
         let first = uc.tick().unwrap();
-        assert!(first.devices[0].is_new);
+        assert!(!first.devices[0].is_new);
 
         let second = uc.tick().unwrap();
         assert_eq!(second.devices.len(), 2);

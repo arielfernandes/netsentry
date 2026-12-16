@@ -14,6 +14,13 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
         Span::styled(" q ", t.selected()),
         Span::styled(" quit ", t.muted()),
     ];
+    let new_devices = app.devices.devices.iter().filter(|d| d.is_new).count();
+    if new_devices > 0 {
+        spans.push(Span::styled(
+            format!("  ⚠ {new_devices} new device(s) on network"),
+            t.error(),
+        ));
+    }
     if let Some(err) = &app.last_error {
         spans.push(Span::styled(format!("  ⚠ {err}"), t.error()));
     }

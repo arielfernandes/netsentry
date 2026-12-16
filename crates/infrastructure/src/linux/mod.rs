@@ -1,3 +1,4 @@
+mod oui;
 mod procfs_connection_source;
 mod procfs_device_scanner;
 mod procfs_process_resolver;
